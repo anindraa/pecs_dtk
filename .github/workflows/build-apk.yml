@@ -32,11 +32,11 @@ jobs:
       - name: Buat proyek Android
         run: npx cap add android
 
-      - name: Izin mikrofon (rekam suara kartu)
+      - name: Izin mikrofon dan akses mesin suara (TTS)
         run: |
           F=android/app/src/main/AndroidManifest.xml
-          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' "$F"
-          grep -n "RECORD_AUDIO" "$F"
+          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <queries>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>\n    </queries>\n    <application#' "$F"
+          grep -n "RECORD_AUDIO\|TTS_SERVICE" "$F"
 
       - name: Sinkronkan web ke Android
         run: npx cap sync android

@@ -217,3 +217,102 @@ input[type="file"] { max-width: 100%; }
 }
 
 [hidden]{display:none!important}
+
+textarea { width: 100%; font: inherit; padding: .55rem .7rem; border: 2px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+.card img.berkas, .s-item img.berkas, .mini img.berkas, .choice img.berkas, .besar img.berkas { object-fit: cover; }
+.pcard .emoji, .card .emoji { display: inline-block; }
+
+/* ---------- Layar: splash, beranda, menu ---------- */
+.view[hidden] { display: none !important; }
+.page { padding: 1rem .9rem 2rem; max-width: 980px; margin: 0 auto; }
+.splash {
+  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .6rem; padding: 1.5rem; text-align: center;
+  background: linear-gradient(160deg, #1864ab, #5f3dc4); color: #fff;
+}
+.splash h1 { margin: .2rem 0 0; font-size: 1.9rem; }
+.splash-logo { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.splash-sub { margin: 0; max-width: 34ch; opacity: .95; }
+.splash-list { text-align: left; max-width: 40ch; padding-left: 0; list-style: none; display: grid; gap: .5rem; }
+.splash .btn.big { background: #fff; color: var(--brand); border-color: #fff; }
+.btn.big { min-height: 56px; font-size: 1.05rem; padding: .7rem 1.1rem; text-align: left; }
+.who { margin-bottom: 1rem; }
+.who label { font-weight: 700; display: block; margin-bottom: .3rem; }
+.who select { max-width: 280px; }
+.q { font-size: 1.3rem; margin: .8rem 0; }
+.menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .9rem; margin-bottom: 1rem; }
+.menu-btn {
+  display: grid; justify-items: center; gap: .2rem; text-align: center;
+  padding: 1.3rem .8rem; border: 3px solid var(--line); border-radius: 22px; background: #fff; color: var(--ink);
+  min-height: 160px; align-content: center;
+}
+.menu-btn:active { transform: scale(.97); }
+.menu-btn .mi { font-size: 3.2rem; line-height: 1; }
+.menu-btn .mt { font-size: 1.3rem; font-weight: 800; }
+.menu-btn .ms { color: var(--muted); font-size: .9rem; }
+.menu.small .menu-btn { min-height: 120px; }
+.menu.small .mi { font-size: 2.2rem; }
+
+body.role-anak #btnEdit, body.role-anak #btnStats, body.role-anak #btnPrint,
+body.role-anak #btnSettings, body.role-anak #btnInstall { display: none !important; }
+
+/* ---------- Game ---------- */
+.mascot { display: flex; align-items: center; gap: .7rem; margin-bottom: .8rem; }
+.mc { font-size: 3.2rem; line-height: 1; }
+.bubble { flex: 1; background: #fff; border: 3px solid #f08c00; border-radius: 18px; padding: .8rem 1rem; font-size: 1.25rem; font-weight: 700; }
+.levels { display: grid; gap: 1rem; }
+.lvl { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: .9rem 1rem; }
+.lvl.terkunci { opacity: .7; background: #f1f3f9; }
+.lvl h3 { margin: 0 0 .2rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+.chipk { border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: .4rem .8rem; min-height: 40px; font-weight: 600; }
+.chipk.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+.tahap { display: grid; gap: .5rem; }
+.dots { display: flex; gap: .35rem; justify-content: center; margin-bottom: .6rem; }
+.dots i { width: 14px; height: 14px; border-radius: 50%; background: #dfe3ee; }
+.dots i.d { background: #2b8a3e; }
+.dots i.n { background: #f08c00; }
+.pilihan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin: .8rem 0; }
+.pilihan.kata { grid-template-columns: 1fr; }
+.choice {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem;
+  min-height: 160px; padding: .6rem; border: 4px solid var(--line); border-radius: 20px; background: #fff; color: var(--ink);
+}
+.choice .pic { display: flex; align-items: center; justify-content: center; height: 110px; width: 100%; }
+.choice .emoji { font-size: 4.2rem; line-height: 1; }
+.choice img { max-height: 110px; max-width: 100%; border-radius: 12px; }
+.choice .lbl { font-weight: 700; font-size: 1.05rem; }
+.choice.kata { min-height: 72px; }
+.choice.kata .lbl { font-size: 1.6rem; }
+.choice.ok { border-color: #2b8a3e; background: #ebfbee; animation: pop .4s; }
+.choice.salah { border-color: #c92a2a; background: #fff0f0; animation: geser .35s; }
+.choice.petunjuk { border-color: #f08c00; background: #fff4e6; animation: pop .6s infinite alternate; }
+.besar { display: flex; justify-content: center; margin: .4rem 0; }
+.besar .emoji { font-size: 7rem; line-height: 1; }
+.besar img { max-height: 190px; border-radius: 16px; }
+.hasil { text-align: center; margin: 1rem 0; }
+.bintang { font-size: 3.2rem; }
+.buka { font-weight: 800; color: #2b8a3e; font-size: 1.2rem; }
+@keyframes pop { from { transform: scale(1); } to { transform: scale(1.05); } }
+@keyframes geser { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { .choice.ok, .choice.salah, .choice.petunjuk { animation: none; } }
+
+/* ---------- Pendamping ---------- */
+.seg { display: flex; gap: .5rem; margin-bottom: .8rem; }
+.kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .7rem; margin-bottom: 1rem; }
+.kpi > div { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: .7rem; display: grid; }
+.kpi b { font-size: 1.8rem; color: var(--brand); }
+.kpi span { color: var(--muted); font-size: .85rem; }
+.tbl { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }
+.tbl th, .tbl td { padding: .45rem .6rem; border-bottom: 1px solid var(--line); text-align: left; font-size: .92rem; }
+.trow { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: .6rem .7rem; margin-bottom: .5rem; }
+.trow.kuasai { border-color: #2b8a3e; background: #f4fcf6; }
+.tinfo { display: flex; gap: .6rem; align-items: center; flex: 1 1 220px; }
+.tinfo > div { flex: 1; }
+.skor { display: flex; gap: .35rem; flex-wrap: wrap; }
+.skor .btn { min-width: 46px; }
+.mini { display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; font-size: 1.6rem; vertical-align: middle; }
+.mini img { width: 38px; height: 38px; border-radius: 8px; }
+.mini .emoji { font-size: 1.6rem; }
+.prose h2 { margin-top: 1.4rem; font-size: 1.2rem; }
+.prose li { margin-bottom: .35rem; line-height: 1.45; }

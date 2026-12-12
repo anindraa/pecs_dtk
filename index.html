@@ -13,9 +13,77 @@
 </head>
 <body>
 
+<!-- Splash -->
+<div id="splash" class="splash" role="dialog" aria-label="Selamat datang">
+  <img src="icons/icon-192.png" alt="" class="splash-logo">
+  <h1>Papan Komunikasi</h1>
+  <p class="splash-sub">Membantu anak berkomunikasi dan belajar kata, gratis dan bisa offline.</p>
+  <div id="splashIntro" hidden>
+    <ul class="splash-list">
+      <li>🧒 <strong>Anak</strong>: menyusun kalimat dengan kartu gambar, dan bermain belajar kata.</li>
+      <li>🧑‍🏫 <strong>Pendamping</strong> (orang tua, guru, terapis): memilih kata target, menilai, dan melihat skor anak.</li>
+      <li>📖 <strong>Panduan</strong>: cara pakai dan penjelasan fitur.</li>
+    </ul>
+    <button id="splashGo" class="btn btn-primary big">Mulai</button>
+  </div>
+</div>
+
+<!-- Beranda -->
+<section id="viewBeranda" class="view" hidden>
+  <header class="topbar"><h1>Papan Komunikasi</h1></header>
+  <div class="page">
+    <div class="who">
+      <label for="selAnak">Anak yang aktif</label>
+      <div class="row">
+        <select id="selAnak"></select>
+        <button class="btn" id="btnAnakBaru" type="button">+ Tambah anak</button>
+      </div>
+    </div>
+    <h2 class="q">Siapa yang memakai?</h2>
+    <div class="menu">
+      <button class="menu-btn" id="goAnak"><span class="mi">🧒</span><span class="mt">Anak</span><span class="ms">Bicara dan bermain belajar</span></button>
+      <button class="menu-btn" id="goPend"><span class="mi">🧑‍🏫</span><span class="mt">Pendamping</span><span class="ms">Nilai, skor, dan atur kartu</span></button>
+      <button class="menu-btn" id="goPanduan"><span class="mi">📖</span><span class="mt">Panduan</span><span class="ms">Cara pakai dan fitur</span></button>
+    </div>
+    <div class="row"><button id="btnInstall2" class="btn" hidden>⬇️ Pasang Aplikasi</button></div>
+  </div>
+</section>
+
+<!-- Menu anak -->
+<section id="viewAnak" class="view" hidden>
+  <header class="topbar"><button class="chip" data-nav="beranda">← Kembali</button><h1 id="anakHalo">Halo!</h1></header>
+  <div class="page">
+    <div class="menu">
+      <button class="menu-btn" id="goPapan"><span class="mi">💬</span><span class="mt">Papan Bicara</span><span class="ms">Ketuk gambar untuk bicara</span></button>
+      <button class="menu-btn" id="goGame"><span class="mi">🎮</span><span class="mt">Belajar &amp; Main</span><span class="ms">Tebak gambar bersama Kiki</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- Game -->
+<section id="viewGame" class="view" hidden>
+  <header class="topbar"><button class="chip" id="gameBack">← Kembali</button><h1 id="gameTitle">Belajar &amp; Main</h1></header>
+  <div class="page" id="gameBody"></div>
+</section>
+
+<!-- Pendamping -->
+<section id="viewPend" class="view" hidden>
+  <header class="topbar"><button class="chip" data-nav="beranda">← Kembali</button><h1 id="pendTitle">Pendamping</h1></header>
+  <nav class="tabs" id="pendTabs"></nav>
+  <div class="page" id="pendBody"></div>
+</section>
+
+<!-- Panduan -->
+<section id="viewPanduan" class="view" hidden>
+  <header class="topbar"><button class="chip" data-nav="beranda">← Kembali</button><h1>Panduan</h1></header>
+  <div class="page prose" id="panduanBody"></div>
+</section>
+
+<section id="viewPapan" class="view" hidden>
 <header class="topbar">
   <h1 id="appName">Papan Komunikasi</h1>
   <div class="actions">
+    <button id="btnHome" class="chip">🏠 Beranda</button>
     <button id="btnEdit" class="chip" aria-pressed="false">✏️ Mode Edit</button>
     <button id="btnStats" class="chip">📊 Catatan</button>
     <button id="btnPrint" class="chip">🖨️ Cetak</button>
@@ -44,8 +112,22 @@
 <footer class="foot">
   Data tersimpan di perangkat ini saja (tidak dikirim ke server). Terinspirasi sistem pertukaran gambar (PECS) &amp; papan komunikasi AAC.
 </footer>
+</section>
 
 <!-- Pengaturan -->
+<!-- Tambah anak -->
+<dialog id="dlgAnak" aria-labelledby="hAnak">
+  <h2 id="hAnak">Tambah anak</h2>
+  <form id="anakForm" autocomplete="off">
+    <div class="field"><label for="anakNama">Nama atau panggilan anak</label>
+      <input id="anakNama" type="text" maxlength="30" required></div>
+    <p class="muted">Data anak hanya tersimpan di perangkat ini.</p>
+    <div class="row end"><span class="spacer"></span>
+      <button type="button" class="btn" data-close>Batal</button>
+      <button type="submit" class="btn btn-primary">Simpan</button></div>
+  </form>
+</dialog>
+
 <dialog id="dlgSettings" aria-labelledby="hSettings">
   <h2 id="hSettings">Pengaturan</h2>
   <div class="field">
@@ -63,6 +145,7 @@
   <div class="field">
     <label for="setVoice">Suara otomatis</label>
     <select id="setVoice"></select>
+    <small id="voiceInfo" class="muted"></small>
     <small id="voiceHint" hidden>Perangkat ini belum punya suara bahasa Indonesia. Pasang suara Indonesia di pengaturan perangkat, atau pakai <strong>rekaman suara</strong> orang tua/guru lewat Mode Edit.</small>
   </div>
   <div class="field check">
@@ -152,6 +235,8 @@
 <div id="printArea" aria-hidden="true"></div>
 
 <script src="data.js"></script>
+<script src="belajar-data.js"></script>
 <script src="app.js"></script>
+<script src="belajar.js"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@
     "android:sync": "npm run www && npx cap sync android"
   },
   "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0"
   },

@@ -85,7 +85,27 @@
       || null;
   }
 
+  // Di APK Android, Web Speech API di WebView sering tidak bersuara -> pakai TTS bawaan Android lewat plugin.
+  let nativeTTS;
+  function getNativeTTS() {
+    if (nativeTTS !== undefined) return nativeTTS;
+    nativeTTS = null;
+    try {
+      const C = window.Capacitor;
+      if (C && C.isNativePlatform && C.isNativePlatform() && C.registerPlugin) {
+        nativeTTS = C.registerPlugin("TextToSpeech");
+      }
+    } catch (e) { console.warn("TTS native tidak tersedia", e); }
+    return nativeTTS;
+  }
+
   function speakText(text) {
+    const n = getNativeTTS();
+    if (n) {
+      return n.speak({
+        text, lang: "id-ID", rate: Number(state.settings.rate) || 0.85, pitch: 1.0, volume: 1.0, queueStrategy: 0
+      }).catch((e) => { console.warn("TTS native gagal", e); });
+    }
     return new Promise((res) => {
       if (!("speechSynthesis" in window)) return res();
       const u = new SpeechSynthesisUtterance(text);
@@ -111,6 +131,7 @@
 
   function stopSpeech() {
     playToken++;
+    try { const n = getNativeTTS(); if (n) n.stop().catch(() => {}); } catch { /* abaikan */ }
     try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch { /* abaikan */ }
     if (currentAudio) { currentAudio.pause(); currentAudio = null; }
   }
@@ -151,11 +172,27 @@
     });
   }
 
+  // Urutan: foto dari Mode Edit > file foto/<id>.jpg (jika ada) > emoji.
+  const punyaBerkasFoto = (c) => !!(c.builtin && window.BELAJAR && window.BELAJAR.meta[c.id]);
   function picHTML(c) {
-    return media.foto[c.id]
-      ? `<img src="${media.foto[c.id]}" alt="">`
-      : `<span class="emoji" aria-hidden="true">${esc(c.emoji || "🔲")}</span>`;
+    if (media.foto[c.id]) return `<img src="${media.foto[c.id]}" alt="">`;
+    const emo = esc(c.emoji || "🔲");
+    if (punyaBerkasFoto(c)) {
+      return `<img class="berkas" src="foto/${esc(c.id)}.jpg" alt="" data-emoji="${emo}">`;
+    }
+    return `<span class="emoji" aria-hidden="true">${emo}</span>`;
   }
+  // Jika berkas foto tidak ada, ganti dengan emoji pengganti.
+  document.addEventListener("error", (e) => {
+    const t = e.target;
+    if (t && t.tagName === "IMG" && t.classList.contains("berkas")) {
+      const sp = document.createElement("span");
+      sp.className = "emoji";
+      sp.setAttribute("aria-hidden", "true");
+      sp.textContent = t.dataset.emoji || "🔲";
+      t.replaceWith(sp);
+    }
+  }, true);
 
   function cardEl(c) {
     const b = document.createElement("button");
@@ -199,10 +236,7 @@
       const el = document.createElement("div");
       el.className = "s-item";
       el.style.setProperty("--kc", katOf(c.kat).warna);
-      el.innerHTML = (media.foto[c.id]
-        ? `<img src="${media.foto[c.id]}" alt="">`
-        : `<span class="e" aria-hidden="true">${esc(c.emoji || "🔲")}</span>`)
-        + `<span class="t">${esc(c.teks)}</span>`;
+      el.innerHTML = picHTML(c) + `<span class="t">${esc(c.teks)}</span>`;
       box.appendChild(el);
     });
     box.scrollLeft = box.scrollWidth;
@@ -467,7 +501,7 @@
     const cards = allCards().filter((c) => chosen.includes(c.kat) && !c.hidden);
     $("#printArea").innerHTML = cards.map((c) => `
       <div class="pcard" style="--kc:${katOf(c.kat).warna}">
-        ${media.foto[c.id] ? `<img src="${media.foto[c.id]}" alt="">` : `<span class="emoji">${esc(c.emoji || "")}</span>`}
+        ${picHTML(c)}
         <span class="label">${esc(c.teks)}</span>
       </div>`).join("");
     $("#dlgPrint").close();
@@ -489,9 +523,25 @@
     $("#setTap").checked = !!state.settings.speakOnTap;
   }
 
+  function infoSuara() {
+    const n = getNativeTTS();
+    if (n) return "Mesin suara: TTS bawaan Android (aplikasi). Jika tidak bersuara, buka Setelan perangkat > Bahasa > Output text-to-speech, pilih mesin Google dan pasang suara Bahasa Indonesia.";
+    if (!("speechSynthesis" in window)) return "Mesin suara: tidak didukung browser ini. Gunakan rekaman suara lewat Mode Edit.";
+    const vs = speechSynthesis.getVoices();
+    const idn = vs.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith("id")).length;
+    return `Mesin suara: browser (Web Speech). Terdeteksi ${vs.length} suara, ${idn} berbahasa Indonesia.`;
+  }
+
   function populateVoices() {
     const hint = $("#voiceHint");
     const sel = $("#setVoice");
+    const info = $("#voiceInfo");
+    if (info) info.textContent = infoSuara();
+    if (getNativeTTS()) {
+      sel.innerHTML = '<option value="">Otomatis (suara Android)</option>';
+      sel.disabled = true; hint.hidden = true;
+      return;
+    }
     if (!("speechSynthesis" in window)) {
       sel.innerHTML = '<option value="">Tidak didukung</option>';
       hint.hidden = false;
@@ -630,6 +680,16 @@
       navigator.serviceWorker.register("sw.js").catch(() => {});
     }
   }
+
+  window.PAPAN = {
+    LS, DB, esc, slug, state, media, D,
+    allCards, katOf, picHTML, playCards, playBlob, speakText, stopSpeech,
+    renderTabs, renderGrid, renderStrip, renderStats, openPrintDialog, populateVoices, applySettings, infoSuara,
+    setEdit(on) { state.edit = !!on; $("#btnEdit").setAttribute("aria-pressed", String(state.edit)); renderGrid(); },
+    openSettings() { populateVoices(); applySettings(); $("#dlgSettings").showModal(); },
+    openStats() { renderStats(); $("#dlgStats").showModal(); },
+    pilihKategori(id) { state.kat = id; renderTabs(); renderGrid(); }
+  };
 
   init();
 })();
