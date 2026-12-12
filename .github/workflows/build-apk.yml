@@ -1,0 +1,62 @@
+name: Build APK Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Pasang dependensi
+        run: npm install
+
+      - name: Siapkan folder www
+        run: node scripts/prepare-www.mjs
+
+      - name: Buat proyek Android
+        run: npx cap add android
+
+      - name: Izin mikrofon (rekam suara kartu)
+        run: |
+          F=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' "$F"
+          grep -n "RECORD_AUDIO" "$F"
+
+      - name: Sinkronkan web ke Android
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../papan-komunikasi.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: papan-komunikasi-apk
+          path: papan-komunikasi.apk
+
+      - name: Terbitkan ke Releases (link unduh tetap)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-terbaru
+          name: APK terbaru
+          body: "APK Android terbaru, dibuat otomatis dari cabang main. Unduh papan-komunikasi.apk lalu pasang di HP."
+          files: papan-komunikasi.apk

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Papan Komunikasi</title>
+  <meta name="description" content="Papan komunikasi gambar berbahasa Indonesia: gratis, bisa offline, dengan suara rekaman orang terdekat.">
+  <meta name="theme-color" content="#1864ab">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h1 id="appName">Papan Komunikasi</h1>
+  <div class="actions">
+    <button id="btnEdit" class="chip" aria-pressed="false">✏️ Mode Edit</button>
+    <button id="btnStats" class="chip">📊 Catatan</button>
+    <button id="btnPrint" class="chip">🖨️ Cetak</button>
+    <button id="btnInstall" class="chip" hidden>⬇️ Pasang Aplikasi</button>
+    <button id="btnSettings" class="chip">⚙️ Pengaturan</button>
+  </div>
+</header>
+
+<section class="strip" aria-label="Kalimat yang disusun">
+  <div id="stripItems" class="strip-items" role="status" aria-live="polite"></div>
+  <div class="strip-buttons">
+    <button id="btnSpeak" class="btn-speak">🔊 Bicara</button>
+    <button id="btnBack" class="btn" aria-label="Hapus kartu terakhir">⌫</button>
+    <button id="btnClear" class="btn" aria-label="Kosongkan kalimat">✖</button>
+  </div>
+</section>
+
+<nav id="tabs" class="tabs" aria-label="Kategori kartu"></nav>
+
+<div id="editBanner" class="edit-banner" hidden>
+  <strong>Mode Edit aktif.</strong> Ketuk kartu untuk mengubah teks, foto, atau rekaman suara. Gunakan kartu “+ Tambah” untuk membuat kartu baru.
+</div>
+
+<main id="grid" class="grid" aria-label="Kartu"></main>
+
+<footer class="foot">
+  Data tersimpan di perangkat ini saja (tidak dikirim ke server). Terinspirasi sistem pertukaran gambar (PECS) &amp; papan komunikasi AAC.
+</footer>
+
+<!-- Pengaturan -->
+<dialog id="dlgSettings" aria-labelledby="hSettings">
+  <h2 id="hSettings">Pengaturan</h2>
+  <div class="field">
+    <label for="setSize">Ukuran kartu</label>
+    <select id="setSize">
+      <option value="kecil">Kecil</option>
+      <option value="sedang">Sedang</option>
+      <option value="besar">Besar</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="setRate">Kecepatan suara otomatis: <span id="rateVal"></span></label>
+    <input id="setRate" type="range" min="0.5" max="1.2" step="0.05">
+  </div>
+  <div class="field">
+    <label for="setVoice">Suara otomatis</label>
+    <select id="setVoice"></select>
+    <small id="voiceHint" hidden>Perangkat ini belum punya suara bahasa Indonesia. Pasang suara Indonesia di pengaturan perangkat, atau pakai <strong>rekaman suara</strong> orang tua/guru lewat Mode Edit.</small>
+  </div>
+  <div class="field check">
+    <label><input id="setTap" type="checkbox"> Ucapkan kata saat kartu ditekan</label>
+  </div>
+  <div class="row end">
+    <button class="btn" id="btnTestVoice" type="button">🔊 Coba suara</button>
+    <button class="btn btn-danger" id="btnResetAll" type="button">Hapus semua data</button>
+    <span class="spacer"></span>
+    <button class="btn btn-primary" data-close type="button">Selesai</button>
+  </div>
+</dialog>
+
+<!-- Ubah / tambah kartu -->
+<dialog id="dlgCard" aria-labelledby="cardTitle">
+  <h2 id="cardTitle">Kartu</h2>
+  <form id="cardForm" autocomplete="off">
+    <div class="field">
+      <label for="fTeks">Kata / frasa</label>
+      <input id="fTeks" type="text" maxlength="40" required>
+    </div>
+    <div class="field">
+      <label for="fUcap">Cara diucapkan (opsional)</label>
+      <input id="fUcap" type="text" maxlength="60" placeholder="Kosongkan jika sama dengan kata">
+    </div>
+    <div class="row">
+      <div class="field grow-1">
+        <label for="fEmoji">Gambar (emoji)</label>
+        <input id="fEmoji" type="text" maxlength="8">
+      </div>
+      <div class="field grow-2">
+        <label for="fKat">Kategori</label>
+        <select id="fKat"></select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="fFoto">Foto sendiri (opsional)</label>
+      <div class="row">
+        <img id="fFotoPrev" class="foto-prev" alt="Pratinjau foto" hidden>
+        <input id="fFoto" type="file" accept="image/*">
+        <button type="button" class="btn" id="fFotoDel">Hapus foto</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Suara rekaman (opsional)</label>
+      <div class="row">
+        <button type="button" class="btn" id="aRec">⏺️ Rekam</button>
+        <button type="button" class="btn" id="aPlay">▶ Putar</button>
+        <button type="button" class="btn" id="aDel">🗑 Hapus rekaman</button>
+      </div>
+      <small id="aInfo"></small>
+    </div>
+    <div class="row end">
+      <button type="button" class="btn btn-danger" id="cDelete">Hapus</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Batal</button>
+      <button type="submit" class="btn btn-primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Catatan penggunaan -->
+<dialog id="dlgStats" aria-labelledby="hStats">
+  <h2 id="hStats">Catatan penggunaan</h2>
+  <p class="muted">Kartu yang paling sering ditekan. Disimpan di perangkat ini saja.</p>
+  <div id="statsBody"></div>
+  <div class="row end">
+    <button class="btn" id="btnCsv" type="button">⬇️ Ekspor CSV</button>
+    <button class="btn btn-danger" id="btnResetStats" type="button">Reset catatan</button>
+    <span class="spacer"></span>
+    <button class="btn btn-primary" data-close type="button">Tutup</button>
+  </div>
+</dialog>
+
+<!-- Cetak -->
+<dialog id="dlgPrint" aria-labelledby="hPrint">
+  <h2 id="hPrint">Cetak kartu</h2>
+  <p class="muted">Pilih kategori yang ingin dicetak. Hasilnya berupa kartu bergaris putus-putus yang bisa digunting, cocok untuk sekolah atau rumah tanpa perangkat.</p>
+  <div id="printCats" class="checks"></div>
+  <div class="row end">
+    <span class="spacer"></span>
+    <button class="btn" data-close type="button">Batal</button>
+    <button class="btn btn-primary" id="doPrint" type="button">🖨️ Cetak</button>
+  </div>
+</dialog>
+
+<div id="printArea" aria-hidden="true"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
