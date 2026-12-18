@@ -4,132 +4,350 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Papan Komunikasi</title>
-  <meta name="description" content="Papan komunikasi gambar berbahasa Indonesia: gratis, bisa offline, dengan suara rekaman orang terdekat.">
-  <meta name="theme-color" content="#1864ab">
+  <meta name="description" content="Papan komunikasi gambar berbahasa Indonesia: gratis, bisa offline & sinkron online, dengan suara bawaan dan rekaman orang terdekat.">
+  <meta name="theme-color" content="#f6f4ec">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+  <link href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- Splash -->
-<div id="splash" class="splash" role="dialog" aria-label="Selamat datang">
-  <img src="icons/icon-192.png" alt="" class="splash-logo">
-  <h1>Papan Komunikasi</h1>
-  <p class="splash-sub">Membantu anak berkomunikasi dan belajar kata, gratis dan bisa offline.</p>
-  <div id="splashIntro" hidden>
-    <ul class="splash-list">
-      <li>🧒 <strong>Anak</strong>: menyusun kalimat dengan kartu gambar, dan bermain belajar kata.</li>
-      <li>🧑‍🏫 <strong>Pendamping</strong> (orang tua, guru, terapis): memilih kata target, menilai, dan melihat skor anak.</li>
-      <li>📖 <strong>Panduan</strong>: cara pakai dan penjelasan fitur.</li>
-    </ul>
-    <button id="splashGo" class="btn btn-primary big">Mulai</button>
+<!-- Splash & Onboarding Panduan Interaktif (muncul hanya saat pertama kali buka) -->
+<div id="splash" class="splash" role="dialog" aria-label="Panduan awal Papan Komunikasi">
+  <div class="splash-inner">
+    <div class="row between splash-top">
+      <div class="splash-brand">
+        <img src="icons/icon-192.png" alt="Logo Papan Komunikasi" class="splash-logo">
+        <span class="brand-tag">AAC Indonesia</span>
+      </div>
+      <button id="obSkip" type="button" class="btn btn-soft ob-skip" hidden>Lewati</button>
+    </div>
+
+    <!-- Mode loading singkat untuk pengguna lama -->
+    <div id="splashQuick" class="splash-quick">
+      <h1>Papan Komunikasi</h1>
+      <p class="splash-sub">Memuat papan komunikasi dan identitas anak…</p>
+    </div>
+
+    <!-- Onboarding interaktif 4 slide untuk pengguna pertama kali -->
+    <div id="splashIntro" class="ob-wrap" hidden>
+      <div id="obSlides" class="ob-slides">
+        <article class="ob-slide" data-slide="0">
+          <div class="kraft-mat" aria-hidden="true">
+            <div class="tile-row">
+              <span class="word-tile wt-pear">saya</span>
+              <span class="word-tile wt-coral">mau</span>
+            </div>
+            <div class="tile-row">
+              <span class="word-tile wt-blue">makan</span>
+              <span class="word-tile wt-mint">nasi</span>
+            </div>
+          </div>
+          <h2>Komunikasi visual dengan kartu kata bersuara</h2>
+          <p class="ob-text">Papan Komunikasi membantu anak dengan keterlambatan bicara atau kebutuhan khusus menyusun kalimat berbahasa Indonesia lewat <mark>gambar nyata dan suara langsung</mark> — bukan penerjemah suara otomatis.</p>
+        </article>
+
+        <article class="ob-slide" data-slide="1" hidden>
+          <div class="ob-visual ob-v-roles" aria-hidden="true">
+            <div class="ob-card-mini tone-pear"><strong>Mode Anak</strong><span>Ketuk gambar untuk bicara, simpan kalimat favorit, dan main belajar 3 tahap.</span></div>
+            <div class="ob-card-mini tone-blue"><strong>Mode Pendamping</strong><span>Dilindungi PIN 4 angka. Pilih target 5–10 kata, catat skor 2/1/0, dan pantau grafik.</span></div>
+          </div>
+          <h2>Terpisah rapi antara Anak dan Pendamping</h2>
+          <p class="ob-text"><strong>Anak</strong> langsung masuk tanpa login agar komunikasi tidak terhambat. <strong>Orang tua atau terapis</strong> masuk lewat PIN untuk memantau perkembangan anak.</p>
+        </article>
+
+        <article class="ob-slide" data-slide="2" hidden>
+          <div class="ob-visual" aria-hidden="true">
+            <div class="ob-pill-demo">Suara Bahasa Indonesia otomatis aktif — bisa diganti rekaman orang terdekat</div>
+            <div class="ob-pill-demo">Berjalan penuh saat offline, otomatis tersinkron saat terhubung internet</div>
+            <div class="ob-pill-demo">Template cetak papan A4 siap edit untuk anak di bawah 2 tahun</div>
+          </div>
+          <h2>Offline-first, bersuara, dan siap dicetak</h2>
+          <p class="ob-text">Data tersimpan aman di perangkat dan dapat dipantau dari HP pendamping melalui <strong>Kode Anak</strong>. Kartu fisik bisa langsung dicetak dalam format papan A4.</p>
+        </article>
+
+        <article class="ob-slide" data-slide="3" hidden>
+          <div class="ob-visual" aria-hidden="true">
+            <div class="ob-score-strip">
+              <div class="ob-score-cell"><b>2</b><span>Benar sempurna</span></div>
+              <div class="ob-score-cell"><b>1</b><span>Belum sempurna</span></div>
+              <div class="ob-score-cell"><b>0</b><span>Belum mampu</span></div>
+            </div>
+          </div>
+          <h2>Siap memulai sesi pertama</h2>
+          <p class="ob-text">Tambahkan identitas anak di Beranda (atau masukkan Kode Anak jika perangkat ini khusus untuk pendamping). Panduan ini hanya tampil sekali dan dapat dibuka ulang kapan saja di menu <strong>Panduan</strong>.</p>
+        </article>
+      </div>
+
+      <div class="ob-dots" id="obDots" role="tablist" aria-label="Halaman panduan">
+        <button type="button" class="ob-dot on" data-go="0" aria-label="Slide 1"></button>
+        <button type="button" class="ob-dot" data-go="1" aria-label="Slide 2"></button>
+        <button type="button" class="ob-dot" data-go="2" aria-label="Slide 3"></button>
+        <button type="button" class="ob-dot" data-go="3" aria-label="Slide 4"></button>
+      </div>
+
+      <div class="row between ob-nav">
+        <button id="obPrev" type="button" class="btn" hidden>Kembali</button>
+        <span class="spacer"></span>
+        <button id="obNext" type="button" class="btn btn-primary big">Lanjut</button>
+        <button id="splashGo" type="button" class="btn btn-primary big" hidden>Mulai Sekarang</button>
+      </div>
+    </div>
   </div>
 </div>
 
 <!-- Beranda -->
 <section id="viewBeranda" class="view" hidden>
-  <header class="topbar"><h1>Papan Komunikasi</h1></header>
+  <header class="topbar">
+    <div class="brand-row">
+      <img src="icons/icon-192.png" alt="" class="top-logo">
+      <h1>Papan Komunikasi</h1>
+    </div>
+    <span id="cloudBadge" class="cloud-badge" title="Status sinkronisasi">Offline</span>
+  </header>
   <div class="page">
-    <div class="who">
-      <label for="selAnak">Anak yang aktif</label>
-      <div class="row">
-        <select id="selAnak"></select>
-        <button class="btn" id="btnAnakBaru" type="button">+ Tambah anak</button>
+    <div class="hero-banner">
+      <div class="avatar-circle" id="anakAvatar" aria-hidden="true">A</div>
+      <div class="hero-banner-body">
+        <div class="row between">
+          <label for="selAnak" class="banner-label">Identitas anak aktif</label>
+          <div class="row" style="gap:.35rem">
+            <span id="anakKodeBadge" class="code-pill" hidden></span>
+            <button id="btnSalinKodeBeranda" type="button" class="btn btn-soft btn-xs" hidden>Salin Kode</button>
+          </div>
+        </div>
+        <div class="row banner-controls">
+          <select id="selAnak" aria-label="Pilih anak aktif"></select>
+          <button class="btn btn-soft" id="btnAnakBaru" type="button">+ Tambah anak</button>
+          <button class="btn btn-soft" id="btnPantauKode" type="button">Pantau via Kode</button>
+        </div>
+        <small id="berandaHint" class="banner-hint">Anak langsung masuk tanpa PIN. Menu Pendamping dilindungi PIN 4 angka.</small>
       </div>
     </div>
-    <h2 class="q">Siapa yang memakai?</h2>
-    <div class="menu">
-      <button class="menu-btn" id="goAnak"><span class="mi">🧒</span><span class="mt">Anak</span><span class="ms">Bicara dan bermain belajar</span></button>
-      <button class="menu-btn" id="goPend"><span class="mi">🧑‍🏫</span><span class="mt">Pendamping</span><span class="ms">Nilai, skor, dan atur kartu</span></button>
-      <button class="menu-btn" id="goPanduan"><span class="mi">📖</span><span class="mt">Panduan</span><span class="ms">Cara pakai dan fitur</span></button>
+
+    <h2 class="q">Pilih peran pengguna</h2>
+    <div class="menu role-cards">
+      <button class="menu-btn tone-pear" id="goAnak">
+        <span class="role-kicker">Tanpa PIN</span>
+        <div>
+          <div class="mt">Anak</div>
+          <div class="ms">Papan bicara bersuara dan belajar 3 tahap</div>
+        </div>
+      </button>
+      <button class="menu-btn tone-blue" id="goPend">
+        <span class="role-kicker">Dilindungi PIN</span>
+        <div>
+          <div class="mt">Pendamping</div>
+          <div class="ms">Monitoring, target kata, skor 2/1/0, suara dan cetak</div>
+        </div>
+      </button>
+      <button class="menu-btn" id="goPanduan">
+        <span class="role-kicker">Bantuan</span>
+        <div>
+          <div class="mt">Panduan</div>
+          <div class="ms">Cara pakai, sinkron online, dan panduan foto nyata</div>
+        </div>
+      </button>
     </div>
-    <div class="row"><button id="btnInstall2" class="btn" hidden>⬇️ Pasang Aplikasi</button></div>
+    <div class="row"><button id="btnInstall2" class="btn btn-primary" hidden>Pasang Aplikasi ke HP</button></div>
   </div>
 </section>
 
 <!-- Menu anak -->
 <section id="viewAnak" class="view" hidden>
-  <header class="topbar"><button class="chip" data-nav="beranda">← Kembali</button><h1 id="anakHalo">Halo!</h1></header>
+  <header class="topbar">
+    <button class="chip" data-nav="beranda">Kembali</button>
+    <h1 id="anakHalo">Halo!</h1>
+  </header>
   <div class="page">
-    <div class="menu">
-      <button class="menu-btn" id="goPapan"><span class="mi">💬</span><span class="mt">Papan Bicara</span><span class="ms">Ketuk gambar untuk bicara</span></button>
-      <button class="menu-btn" id="goGame"><span class="mi">🎮</span><span class="mt">Belajar &amp; Main</span><span class="ms">Tebak gambar bersama Kiki</span></button>
+    <div class="menu role-cards">
+      <button class="menu-btn tone-pear" id="goPapan">
+        <span class="role-kicker">Komunikasi</span>
+        <div>
+          <div class="mt">Papan Bicara</div>
+          <div class="ms">Ketuk gambar untuk menyusun kalimat bersuara</div>
+        </div>
+      </button>
+      <button class="menu-btn tone-mint" id="goGame">
+        <span class="role-kicker">Latihan 3 Tahap</span>
+        <div>
+          <div class="mt">Belajar &amp; Main</div>
+          <div class="ms">Tebak gambar, fungsi benda, dan kelompok bersama Kiki</div>
+        </div>
+      </button>
+      <button class="menu-btn tone-coral" id="goUcap">
+        <span class="role-kicker">Latihan Suara</span>
+        <div>
+          <div class="mt">Latihan Ucap</div>
+          <div class="ms">Dengar contoh kata lalu coba ucapkan bersama</div>
+        </div>
+      </button>
     </div>
   </div>
 </section>
 
 <!-- Game -->
 <section id="viewGame" class="view" hidden>
-  <header class="topbar"><button class="chip" id="gameBack">← Kembali</button><h1 id="gameTitle">Belajar &amp; Main</h1></header>
+  <header class="topbar">
+    <button class="chip" id="gameBack">Kembali</button>
+    <h1 id="gameTitle">Belajar &amp; Main</h1>
+  </header>
   <div class="page" id="gameBody"></div>
+</section>
+
+<!-- Latihan Ucap (Anak) -->
+<section id="viewUcap" class="view" hidden>
+  <header class="topbar">
+    <button class="chip" id="ucapBack">Kembali</button>
+    <h1 id="ucapTitle">Latihan Ucap</h1>
+  </header>
+  <div class="page" id="ucapBody"></div>
 </section>
 
 <!-- Pendamping -->
 <section id="viewPend" class="view" hidden>
-  <header class="topbar"><button class="chip" data-nav="beranda">← Kembali</button><h1 id="pendTitle">Pendamping</h1></header>
+  <header class="topbar">
+    <div class="row">
+      <button class="chip" data-nav="beranda">Kembali</button>
+      <h1 id="pendTitle">Pendamping</h1>
+    </div>
+    <button class="chip chip-accent" id="btnSyncNow" type="button" hidden>Sinkronkan</button>
+  </header>
   <nav class="tabs" id="pendTabs"></nav>
   <div class="page" id="pendBody"></div>
 </section>
 
 <!-- Panduan -->
 <section id="viewPanduan" class="view" hidden>
-  <header class="topbar"><button class="chip" data-nav="beranda">← Kembali</button><h1>Panduan</h1></header>
+  <header class="topbar">
+    <button class="chip" data-nav="beranda">Kembali</button>
+    <h1>Panduan</h1>
+  </header>
   <div class="page prose" id="panduanBody"></div>
 </section>
 
+<!-- Papan Komunikasi -->
 <section id="viewPapan" class="view" hidden>
 <header class="topbar">
   <h1 id="appName">Papan Komunikasi</h1>
   <div class="actions">
-    <button id="btnHome" class="chip">🏠 Beranda</button>
-    <button id="btnEdit" class="chip" aria-pressed="false">✏️ Mode Edit</button>
-    <button id="btnStats" class="chip">📊 Catatan</button>
-    <button id="btnPrint" class="chip">🖨️ Cetak</button>
-    <button id="btnInstall" class="chip" hidden>⬇️ Pasang Aplikasi</button>
-    <button id="btnSettings" class="chip">⚙️ Pengaturan</button>
+    <button id="btnHome" class="chip">Kembali</button>
+    <button id="btnFav" class="chip chip-warm">Favorit</button>
+    <button id="btnEdit" class="chip" aria-pressed="false">Mode Edit</button>
+    <button id="btnVoices" class="chip">Tambah Suara</button>
+    <button id="btnStats" class="chip">Statistik</button>
+    <button id="btnPrint" class="chip">Cetak</button>
+    <button id="btnInstall" class="chip" hidden>Pasang</button>
+    <button id="btnSettings" class="chip">Pengaturan</button>
   </div>
 </header>
 
 <section class="strip" aria-label="Kalimat yang disusun">
   <div id="stripItems" class="strip-items" role="status" aria-live="polite"></div>
   <div class="strip-buttons">
-    <button id="btnSpeak" class="btn-speak">🔊 Bicara</button>
-    <button id="btnBack" class="btn" aria-label="Hapus kartu terakhir">⌫</button>
-    <button id="btnClear" class="btn" aria-label="Kosongkan kalimat">✖</button>
+    <button id="btnSpeak" class="btn-speak">Bicara</button>
+    <button id="btnSaveFav" class="btn" title="Simpan ke Favorit" aria-label="Simpan kalimat ke favorit">Simpan</button>
+    <button id="btnBack" class="btn" title="Hapus terakhir" aria-label="Hapus kartu terakhir">Hapus</button>
+    <button id="btnClear" class="btn" title="Kosongkan kalimat" aria-label="Kosongkan kalimat">Reset</button>
   </div>
 </section>
 
+<div id="levelFilter" class="level-filter" aria-label="Filter level kategori">
+  <button type="button" class="chipk on" data-lf="semua">Semua kategori</button>
+  <button type="button" class="chipk" data-lf="1">Level 1 · Rutinitas</button>
+  <button type="button" class="chipk" data-lf="2">Level 2 · Kategori &amp; Sifat</button>
+</div>
 <nav id="tabs" class="tabs" aria-label="Kategori kartu"></nav>
 
 <div id="editBanner" class="edit-banner" hidden>
-  <strong>Mode Edit aktif.</strong> Ketuk kartu untuk mengubah teks, foto, atau rekaman suara. Gunakan kartu “+ Tambah” untuk membuat kartu baru.
+  <strong>Mode Edit aktif.</strong> Ketuk kartu untuk mengubah teks, foto nyata, atau suara rekaman. Gunakan kartu “+ Tambah” untuk membuat kartu baru.
 </div>
 
 <main id="grid" class="grid" aria-label="Kartu"></main>
 
 <footer class="foot">
-  Data tersimpan di perangkat ini saja (tidak dikirim ke server). Terinspirasi sistem pertukaran gambar (PECS) &amp; papan komunikasi AAC.
+  AAC berbahasa Indonesia — suara otomatis aktif, dapat diubah lewat Tambah Suara. Tetap berjalan offline dan tersinkron saat online.
 </footer>
 </section>
 
-<!-- Pengaturan -->
 <!-- Tambah anak -->
 <dialog id="dlgAnak" aria-labelledby="hAnak">
-  <h2 id="hAnak">Tambah anak</h2>
+  <h2 id="hAnak">Tambah identitas anak</h2>
   <form id="anakForm" autocomplete="off">
     <div class="field"><label for="anakNama">Nama atau panggilan anak</label>
-      <input id="anakNama" type="text" maxlength="30" required></div>
-    <p class="muted">Data anak hanya tersimpan di perangkat ini.</p>
+      <input id="anakNama" type="text" maxlength="30" required placeholder="Misalnya: Bima"></div>
+    <div class="field"><label for="anakCatatan">Catatan singkat (opsional)</label>
+      <input id="anakCatatan" type="text" maxlength="100" placeholder="Misalnya: Ruang Terapi RS Menur / jadwal Selasa-Jumat"></div>
+    <p class="muted">Anak akan mendapat <strong>Kode Identitas</strong> unik (mis. <code>AAC-4829</code>) agar pendamping bisa memantau dari perangkat lain.</p>
     <div class="row end"><span class="spacer"></span>
       <button type="button" class="btn" data-close>Batal</button>
       <button type="submit" class="btn btn-primary">Simpan</button></div>
   </form>
 </dialog>
 
+<!-- Pantau anak via Kode (Online) -->
+<dialog id="dlgLink" aria-labelledby="hLink">
+  <h2 id="hLink">Pantau anak via Kode Identitas</h2>
+  <form id="linkForm" autocomplete="off">
+    <p class="muted">Masukkan <strong>Kode Identitas Anak</strong> (mis. <code>AAC-4829</code>) dari perangkat anak untuk menarik dan memantau perkembangannya secara online.</p>
+    <div class="field">
+      <label for="linkKode">Kode Identitas Anak</label>
+      <input id="linkKode" type="text" maxlength="12" required placeholder="AAC-XXXX" class="code-input">
+    </div>
+    <p id="linkMsg" class="muted"></p>
+    <div class="row end"><span class="spacer"></span>
+      <button type="button" class="btn" data-close>Batal</button>
+      <button type="submit" class="btn btn-primary" id="linkSubmit">Hubungkan</button></div>
+  </form>
+</dialog>
+
+<!-- PIN Pendamping -->
+<dialog id="dlgPin" aria-labelledby="hPin">
+  <h2 id="hPin">PIN Pendamping</h2>
+  <form id="pinForm" autocomplete="off">
+    <p id="pinDesc" class="muted">Masukkan PIN 4 angka untuk membuka menu Pendamping.</p>
+    <div class="field">
+      <label for="pinInput">PIN (4 angka)</label>
+      <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••" class="pin-input">
+    </div>
+    <div class="field" id="pinConfirmWrap" hidden>
+      <label for="pinConfirm">Ulangi PIN (4 angka)</label>
+      <input id="pinConfirm" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" class="pin-input">
+    </div>
+    <p id="pinErr" class="err-msg" hidden></p>
+    <div class="row end">
+      <button type="button" class="btn" id="btnLupaPin" hidden>Lupa PIN?</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Batal</button>
+      <button type="submit" class="btn btn-primary" id="pinSubmit">Masuk</button></div>
+  </form>
+</dialog>
+
+<!-- Persetujuan Orang Tua untuk Rekaman Latihan Ucap -->
+<dialog id="dlgConsentUcap" aria-labelledby="hConsentUcap">
+  <h2 id="hConsentUcap">Persetujuan Rekaman Suara Anak</h2>
+  <p>Fitur <strong>Latihan Ucap</strong> merekam suara anak selama beberapa detik agar orang tua atau terapis dapat mendengarkan dan memberi skor perkembangan.</p>
+  <ul class="skor-legend">
+    <li>Rekaman disimpan <strong>hanya di perangkat ini</strong> dan <strong>tidak pernah diunggah ke server online (Supabase)</strong>.</li>
+    <li>Rekaman otomatis dihapus setelah 90 hari, dan dapat dihapus kapan saja di menu <strong>Pendamping → Rekaman Latihan</strong>.</li>
+    <li>Aplikasi hanya mendeteksi apakah ada suara; skor akhir (0 / 1 / 2) selalu ditentukan oleh pendamping.</li>
+  </ul>
+  <div class="row end">
+    <span class="spacer"></span>
+    <button type="button" class="btn" data-close>Belum sekarang</button>
+    <button type="button" class="btn btn-primary" id="btnSetujuUcap">Saya setuju (Orang tua / Terapis)</button>
+  </div>
+</dialog>
+
+<!-- Pengaturan -->
 <dialog id="dlgSettings" aria-labelledby="hSettings">
-  <h2 id="hSettings">Pengaturan</h2>
+  <h2 id="hSettings">Pengaturan Suara &amp; Tampilan</h2>
   <div class="field">
     <label for="setSize">Ukuran kartu</label>
     <select id="setSize">
@@ -143,19 +361,49 @@
     <input id="setRate" type="range" min="0.5" max="1.2" step="0.05">
   </div>
   <div class="field">
-    <label for="setVoice">Suara otomatis</label>
+    <label for="setVoice">Suara otomatis (TTS Bahasa Indonesia)</label>
     <select id="setVoice"></select>
     <small id="voiceInfo" class="muted"></small>
-    <small id="voiceHint" hidden>Perangkat ini belum punya suara bahasa Indonesia. Pasang suara Indonesia di pengaturan perangkat, atau pakai <strong>rekaman suara</strong> orang tua/guru lewat Mode Edit.</small>
+    <small id="voiceHint" hidden>Perangkat ini belum punya suara bahasa Indonesia. Pasang suara Indonesia di pengaturan perangkat, atau tambahkan <strong>suara rekaman</strong> lewat fitur Tambah Suara.</small>
   </div>
   <div class="field check">
-    <label><input id="setTap" type="checkbox"> Ucapkan kata saat kartu ditekan</label>
+    <label><input id="setTap" type="checkbox"> Ucapkan kata otomatis saat kartu ditekan</label>
   </div>
   <div class="row end">
-    <button class="btn" id="btnTestVoice" type="button">🔊 Coba suara</button>
+    <button class="btn" id="btnTestVoice" type="button">Coba suara</button>
+    <button class="btn" id="btnOpenVoicesFromSet" type="button">Tambah/Ubah Suara</button>
     <button class="btn btn-danger" id="btnResetAll" type="button">Hapus semua data</button>
     <span class="spacer"></span>
     <button class="btn btn-primary" data-close type="button">Selesai</button>
+  </div>
+</dialog>
+
+<!-- Kelola / Tambah Suara -->
+<dialog id="dlgVoices" class="dlg-wide" aria-labelledby="hVoices">
+  <h2 id="hVoices">Kelola &amp; Tambah Suara Kartu</h2>
+  <p class="muted">Semua kartu sudah <strong>langsung bersuara</strong> memakai suara Bahasa Indonesia bawaan. Anda dapat mengganti suara kartu tertentu dengan rekaman suara orang tua/terapis atau file audio.</p>
+  <div class="row voice-toolbar">
+    <select id="vFilterKat" class="grow-1"></select>
+    <input id="vSearch" type="text" placeholder="Cari kata kartu…" class="grow-1">
+    <button type="button" class="btn" id="vOpenTtsSet">Setelan TTS</button>
+  </div>
+  <p id="vRecStatus" class="edit-banner" hidden></p>
+  <div id="vList" class="voice-list"></div>
+  <input id="vFileUpload" type="file" accept="audio/*" hidden>
+  <div class="row end">
+    <span class="spacer"></span>
+    <button class="btn btn-primary" data-close type="button">Selesai</button>
+  </div>
+</dialog>
+
+<!-- Kalimat Favorit (Menu Catatan PDF 2.1) -->
+<dialog id="dlgFav" class="dlg-wide" aria-labelledby="hFav">
+  <h2 id="hFav">Catatan Kalimat Favorit</h2>
+  <p class="muted">Kumpulan kalimat atau kata yang paling sering dipakai sehari-hari. Ketuk <strong>Putar</strong> untuk langsung diucapkan.</p>
+  <div id="favBody"></div>
+  <div class="row end">
+    <span class="spacer"></span>
+    <button class="btn btn-primary" data-close type="button">Tutup</button>
   </div>
 </dialog>
 
@@ -173,7 +421,7 @@
     </div>
     <div class="row">
       <div class="field grow-1">
-        <label for="fEmoji">Gambar (emoji)</label>
+        <label for="fEmoji">Gambar (emoji sementara)</label>
         <input id="fEmoji" type="text" maxlength="8">
       </div>
       <div class="field grow-2">
@@ -182,7 +430,7 @@
       </div>
     </div>
     <div class="field">
-      <label for="fFoto">Foto sendiri (opsional)</label>
+      <label for="fFoto">Foto nyata benda / foto personal anak (disarankan)</label>
       <div class="row">
         <img id="fFotoPrev" class="foto-prev" alt="Pratinjau foto" hidden>
         <input id="fFoto" type="file" accept="image/*">
@@ -190,11 +438,12 @@
       </div>
     </div>
     <div class="field">
-      <label>Suara rekaman (opsional)</label>
+      <label>Ubah / tambah suara khusus (opsional — kosong = suara bawaan otomatis)</label>
       <div class="row">
-        <button type="button" class="btn" id="aRec">⏺️ Rekam</button>
-        <button type="button" class="btn" id="aPlay">▶ Putar</button>
-        <button type="button" class="btn" id="aDel">🗑 Hapus rekaman</button>
+        <button type="button" class="btn" id="aRec">Rekam</button>
+        <label class="btn" for="aFile">Unggah audio<input id="aFile" type="file" accept="audio/*" hidden></label>
+        <button type="button" class="btn" id="aPlay">Putar</button>
+        <button type="button" class="btn" id="aDel">Suara bawaan</button>
       </div>
       <small id="aInfo"></small>
     </div>
@@ -207,33 +456,90 @@
   </form>
 </dialog>
 
-<!-- Catatan penggunaan -->
+<!-- Catatan penggunaan (statistik) -->
 <dialog id="dlgStats" aria-labelledby="hStats">
-  <h2 id="hStats">Catatan penggunaan</h2>
-  <p class="muted">Kartu yang paling sering ditekan. Disimpan di perangkat ini saja.</p>
+  <h2 id="hStats">Statistik penggunaan papan</h2>
+  <p class="muted">Kartu yang paling sering ditekan oleh anak aktif.</p>
   <div id="statsBody"></div>
   <div class="row end">
-    <button class="btn" id="btnCsv" type="button">⬇️ Ekspor CSV</button>
-    <button class="btn btn-danger" id="btnResetStats" type="button">Reset catatan</button>
+    <button class="btn" id="btnCsv" type="button">Ekspor CSV</button>
+    <button class="btn btn-danger" id="btnResetStats" type="button">Reset statistik</button>
     <span class="spacer"></span>
     <button class="btn btn-primary" data-close type="button">Tutup</button>
   </div>
 </dialog>
 
-<!-- Cetak -->
-<dialog id="dlgPrint" aria-labelledby="hPrint">
-  <h2 id="hPrint">Cetak kartu</h2>
-  <p class="muted">Pilih kategori yang ingin dicetak. Hasilnya berupa kartu bergaris putus-putus yang bisa digunting, cocok untuk sekolah atau rumah tanpa perangkat.</p>
-  <div id="printCats" class="checks"></div>
+<!-- Cetak Papan Komunikasi Interaktif (Template Board A4 + Edit Gambar & Teks) -->
+<dialog id="dlgPrint" class="dlg-xl" aria-labelledby="hPrint">
+  <h2 id="hPrint">Cetak Papan Komunikasi (Template A4)</h2>
+  <p class="muted">Template papan komunikasi langsung siap pakai. <strong>Ketuk kartu mana saja pada papan di bawah</strong> untuk mengubah tulisan atau mengganti gambar/fotonya sebelum dicetak.</p>
+  <div class="row print-toolbar">
+    <select id="printPreset" class="grow-1" aria-label="Pilih isi template papan">
+      <option value="komunikasi">Template Papan Komunikasi Lengkap (Inti, Perasaan, Kebutuhan)</option>
+      <option value="level1">Template Rutinitas Harian (Level 1: Makan, Mandi, Tidur)</option>
+      <option value="level2">Template Hewan, Buah &amp; Tempat (Level 2)</option>
+      <option value="custom">Pilih kartu manual di bawah…</option>
+    </select>
+    <select id="printTpl" class="grow-1" aria-label="Ukuran grid A4">
+      <option value="4">Grid 4 kolom (Besar · anak &lt;2 th)</option>
+      <option value="6" selected>Grid 6 kolom (Papan A4 standar)</option>
+      <option value="8">Grid 8 kolom (Papan A4 lengkap · landscape)</option>
+    </select>
+    <select id="printFrame" style="width:auto" aria-label="Warna bingkai papan">
+      <option value="#0ca6d8">Bingkai Biru Cerah</option>
+      <option value="#7c3aed">Bingkai Ungu Pastel</option>
+      <option value="#1da69a">Bingkai Teal Segar</option>
+      <option value="#ef8a2c">Bingkai Oranye Hangat</option>
+    </select>
+  </div>
+
+  <details id="printPickerBox" class="print-prev-box">
+    <summary><strong>Pilih / tambah kartu ke papan</strong> (<span id="printCount"></span>)</summary>
+    <div class="row" style="margin:.5rem 0">
+      <button type="button" class="btn" id="printAll">Pilih semua</button>
+      <button type="button" class="btn" id="printNone">Kosongkan</button>
+    </div>
+    <div id="printCats" class="chips"></div>
+    <div id="printCards" class="print-pick"></div>
+  </details>
+
+  <!-- Editor cepat saat kartu di papan pratinjau diklik -->
+  <div id="printCellEditor" class="card-box print-cell-ed" hidden>
+    <div class="row between" style="margin-bottom:.4rem">
+      <strong>Edit kartu di papan cetak</strong>
+      <button type="button" class="btn btn-xs" id="pceClose">Tutup</button>
+    </div>
+    <div class="row">
+      <div class="field grow-2" style="margin:0">
+        <label for="pceText">Tulisan pada kartu cetak</label>
+        <input id="pceText" type="text" maxlength="40" placeholder="Tulis kata atau kalimat">
+      </div>
+      <div class="field grow-1" style="margin:0">
+        <label for="pceImg">Ganti gambar/foto</label>
+        <input id="pceImg" type="file" accept="image/*">
+      </div>
+    </div>
+    <div class="row" style="margin-top:.5rem">
+      <button type="button" class="btn btn-primary" id="pceSave">Terapkan ke papan</button>
+      <button type="button" class="btn" id="pceReset">Kembalikan asli</button>
+      <button type="button" class="btn btn-danger" id="pceRemove">Hapus dari papan</button>
+    </div>
+  </div>
+
+  <div class="print-board-wrap">
+    <div id="printPreview" class="print-board-preview"></div>
+  </div>
+
   <div class="row end">
     <span class="spacer"></span>
     <button class="btn" data-close type="button">Batal</button>
-    <button class="btn btn-primary" id="doPrint" type="button">🖨️ Cetak</button>
+    <button class="btn btn-primary" id="doPrint" type="button">Cetak Papan A4</button>
   </div>
 </dialog>
 
 <div id="printArea" aria-hidden="true"></div>
 
+<script src="sync.js"></script>
 <script src="data.js"></script>
 <script src="belajar-data.js"></script>
 <script src="app.js"></script>

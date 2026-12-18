@@ -7,6 +7,10 @@ Simpan di folder `foto/` dengan nama persis seperti kolom *Nama berkas* (format 
 
 | Kata | Kelompok | Nama berkas | Status |
 |---|---|---|---|
+| mama | Keluarga | foto/orang-mama.jpg | [ ] |
+| papa | Keluarga | foto/orang-papa.jpg | [ ] |
+| ibu | Keluarga | foto/orang-ibu.jpg | [ ] |
+| bapak | Keluarga | foto/orang-bapak.jpg | [ ] |
 | kasur | Tidur | foto/tidur-kasur.jpg | [ ] |
 | bantal | Tidur | foto/tidur-bantal.jpg | [ ] |
 | guling | Tidur | foto/tidur-guling.jpg | [ ] |
@@ -39,6 +43,7 @@ Simpan di folder `foto/` dengan nama persis seperti kolom *Nama berkas* (format 
 | tas | Sekolah | foto/sekolah-tas.jpg | [ ] |
 | buku | Sekolah | foto/sekolah-buku.jpg | [ ] |
 | pensil | Sekolah | foto/sekolah-pensil.jpg | [ ] |
+| penggaris | Sekolah | foto/sekolah-penggaris.jpg | [ ] |
 | penghapus | Sekolah | foto/sekolah-penghapus.jpg | [ ] |
 | sepatu | Sekolah | foto/sekolah-sepatu.jpg | [ ] |
 | kaos kaki | Sekolah | foto/sekolah-kaos-kaki.jpg | [ ] |
@@ -57,6 +62,10 @@ Simpan di folder `foto/` dengan nama persis seperti kolom *Nama berkas* (format 
 | kambing | Hewan | foto/hewan-kambing.jpg | [ ] |
 | ikan | Hewan | foto/hewan-ikan.jpg | [ ] |
 | burung | Hewan | foto/hewan-burung.jpg | [ ] |
+| kupu-kupu | Hewan | foto/hewan-kupu-kupu.jpg | [ ] |
+| lebah | Hewan | foto/hewan-lebah.jpg | [ ] |
+| capung | Hewan | foto/hewan-capung.jpg | [ ] |
+| elang | Hewan | foto/hewan-elang.jpg | [ ] |
 | pisang | Buah | foto/makanan-pisang.jpg | [ ] |
 | apel | Buah | foto/makanan-apel.jpg | [ ] |
 | jeruk | Buah | foto/makanan-jeruk.jpg | [ ] |
@@ -73,3 +82,9 @@ Simpan di folder `foto/` dengan nama persis seperti kolom *Nama berkas* (format 
 | sedih | Perasaan | foto/perasaan-sedih.jpg | [ ] |
 | marah | Perasaan | foto/perasaan-marah.jpg | [ ] |
 | takut | Perasaan | foto/perasaan-takut.jpg | [ ] |
+| besar | Kata Sifat | foto/sifat-besar.jpg | [ ] |
+| kecil | Kata Sifat | foto/sifat-kecil.jpg | [ ] |
+| panas | Kata Sifat | foto/sifat-panas.jpg | [ ] |
+| dingin | Kata Sifat | foto/sifat-dingin.jpg | [ ] |
+| bersih | Kata Sifat | foto/sifat-bersih.jpg | [ ] |
+| kotor | Kata Sifat | foto/sifat-kotor.jpg | [ ] |

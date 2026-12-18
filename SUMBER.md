@@ -21,6 +21,6 @@ Rancangan tahap game, level, dan skor di aplikasi ini disusun dari literatur ber
 - Petunjuk bertahap dan penundaan petunjuk (dasar skor 2 = sendiri, 1 = dengan bantuan, 0 = belum bisa): https://link.springer.com/article/10.1007/s10864-020-09407-0
 
 ## Keputusan di aplikasi
-- Level naik otomatis: rata-rata akurasi game >= 80% pada 3 sesi terakhir (kriteria umum).
-- Kata target dikuasai: 3 penilaian terakhir semuanya skor 2 (100%), sesuai permintaan dokumen konsultasi.
-- Skor 2/1/0 ditafsirkan sebagai mandiri / dengan bantuan / belum bisa. Tafsir ini perlu dikonfirmasi dengan dokter.
+- Level naik otomatis: rata-rata akurasi game >= 80% pada 3 sesi terakhir di minimal 2 tanggal berbeda.
+- Kata target dikuasai: 3 penilaian tahap **Recall** terakhir semuanya skor 2 (100%) di minimal 2 tanggal berbeda, sesuai dokumen konsultasi.
+- Skor 2 / 1 / 0 mengikuti definisi dokter saat konsultasi: **2 = benar sempurna**, **1 = belum sempurna** (mis. "Nasi" → "C" / "si"), **0 = belum mampu**.

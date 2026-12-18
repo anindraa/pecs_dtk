@@ -25,4 +25,11 @@ APK dibuat otomatis oleh GitHub Actions setiap ada push ke `main` (tab **Actions
 Taruh foto di folder `foto/` dengan nama sesuai `FOTO_DAFTAR.md` (mis. `foto/mandi-sabun.jpg`), lalu push. Aplikasi otomatis memakainya; tanpa foto, kartu memakai emoji pengganti. Foto juga bisa ditambah per kartu lewat Pendamping > Kartu > Atur kartu.
 
 ## Suara di APK
-APK memakai mesin text-to-speech bawaan Android. Pastikan di HP/tablet: Setelan > Bahasa > Output text-to-speech > mesin Google, lalu pasang suara Bahasa Indonesia.
+APK memakai mesin text-to-speech bawaan Android secara otomatis (langsung bersuara). Pastikan di HP/tablet: Setelan > Bahasa > Output text-to-speech > mesin Google, lalu pasang suara Bahasa Indonesia. Untuk mengganti suara kartu tertentu dengan suara ibu/ayah/terapis, buka **Pendamping > Kartu & Suara > Tambah / Ubah Suara**.
+
+## Sinkronisasi Online Multi-Perangkat (Supabase)
+Agar pendamping/terapis bisa memantau perkembangan anak dari HP berbeda secara *real-time*:
+1. Buat proyek gratis di [Supabase](https://supabase.com).
+2. Buka **SQL Editor** lalu jalankan isi berkas `supabase-schema.sql`.
+3. Di aplikasi, masuk ke **Pendamping > Anak & Online**, masukkan **Project URL** dan **Anon Key** Supabase, lalu klik **Simpan & Uji Koneksi**.
+4. Di HP Anak, catat **Kode Identitas Anak** (mis. `AAC-4829`). Di HP Pendamping, klik **Pantau via Kode** dan masukkan kode tersebut.

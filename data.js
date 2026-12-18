@@ -7,6 +7,27 @@
 window.PICTA = {
   appName: "Papan Komunikasi",
 
+  // Peta foto nyata yang sudah diunggah di assets/Foto/
+  fotoAssets: {
+    "makanan-anggur": "assets/Foto/ANGGUR.jpg",
+    "makanan-apel": "assets/Foto/APEL MERAH.jpg",
+    "hewan-ayam": "assets/Foto/AYAM.jpg",
+    "makanan-ayam": "assets/Foto/AYAM.jpeg",
+    "hewan-bebek": "assets/Foto/BEBEK.jpeg",
+    "tidur-boneka": "assets/Foto/BONEKA.jpg",
+    "tempat-gereja": "assets/Foto/GEREJA.jpg",
+    "tidur-jam": "assets/Foto/JAM.jpeg",
+    "makanan-jeruk": "assets/Foto/JERUK.jpeg",
+    "hewan-kambing": "assets/Foto/KAMBING.jpg",
+    "tempat-kolam-renang": "assets/Foto/KOLAM RENANG.jpeg",
+    "hewan-kucing": "assets/Foto/KUCING.jpg",
+    "makanan-mangga": "assets/Foto/MANGGA.jpg",
+    "tempat-masjid": "assets/Foto/MASJID.jpg",
+    "makanan-nasi": "assets/Foto/NASI.jpg",
+    "makanan-pisang": "assets/Foto/PISANG.jpg",
+    "hewan-sapi": "assets/Foto/SAPI.jpeg"
+  },
+
   kategori: [
     { id: "inti",      nama: "Kata Inti",     ikon: "⭐", warna: "#5f3dc4" },
     { id: "kebutuhan", nama: "Kebutuhan",     ikon: "🙋", warna: "#c2410c" },
@@ -101,6 +122,8 @@ window.PICTA = {
     ["makanan", "jus", "🍹"],
 
     // --- Orang ---
+    ["orang", "mama", "👩"],
+    ["orang", "papa", "👨"],
     ["orang", "ibu", "👩"],
     ["orang", "bapak", "👨"],
     ["orang", "kakak", "🧒"],
@@ -119,7 +142,6 @@ window.PICTA = {
     ["tempat", "kamar tidur", "🛏️"],
     ["tempat", "dapur", "🥘"],
     ["tempat", "taman", "🌳"],
-    ["tempat", "tempat ibadah", "🛐"],
     ["tempat", "rumah sakit", "🏥"],
     ["tempat", "warung", "🏪"],
     ["tempat", "mobil", "🚗"],
