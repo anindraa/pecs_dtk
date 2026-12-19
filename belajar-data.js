@@ -220,5 +220,27 @@
     meta[id] = { fungsi, k, lv };
   });
 
-  window.BELAJAR = { kelompok, level, meta, soalKhusus };
+  // Kalimat tetap yang diucapkan Kiki. Dipakai Studio Rekam; id rekaman = "kiki-" + slug(kalimat).
+  // t = teks yang diucapkan, h = petunjuk cara mengucapkan.
+  const kikiLines = [
+    { t: "Halo! Aku Kiki. Yuk ngobrol pakai gambar.", h: "Sapaan pertama: ramah dan ceria." },
+    { t: "Halo, teman! Aku Kiki. Hari ini mau ngapain?", h: "Bertanya dengan riang, nada naik di akhir." },
+    { t: "Yeay, kamu datang! Mau ngobrol atau main?", h: "Senang menyambut; nada naik di akhir." },
+    { t: "Yuk, kenalan sama aplikasinya!", h: "Mengajak dengan semangat." },
+    { t: "Halo! Aku Kiki. Ayo main tebak gambar!", h: "Mengajak main dengan penuh semangat." },
+    { t: "Mana yang namanya", h: "Berhenti sebentar di akhir. Nama bendanya akan disambung otomatis dari rekaman kata." },
+    { t: "Ini apa?", h: "Bertanya dengan penasaran, nada naik." },
+    { t: "Pintar sekali! Hebat!", h: "Memuji dengan gembira." },
+    { t: "Hampir! Coba lagi ya!", h: "Menyemangati, hangat, jangan terdengar kecewa." },
+    { t: "Hebat sekali!", h: "Memuji dengan gembira." },
+    { t: "Bagus! Ayo coba lagi.", h: "Menyemangati dengan lembut." },
+    { t: "Hebat! Ucapanmu jelas sekali!", h: "Memuji dengan bangga." },
+    { t: "Bagus, hampir pas! Ayo coba lagi.", h: "Menyemangati dengan lembut." },
+    { t: "Hebat, sudah mencoba!", h: "Menghargai usaha anak." },
+    { t: "Ayo coba lagi ya.", h: "Lembut dan sabar." },
+    { t: "Hebat sekali! Latihan ucap selesai.", h: "Gembira, merayakan." }
+  ];
+  const kikiId = (t) => "kiki-" + slug(t);
+
+  window.BELAJAR = { kelompok, level, meta, soalKhusus, kikiLines, kikiId };
 })();

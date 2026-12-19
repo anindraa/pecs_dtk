@@ -51,7 +51,7 @@
   /* ===================== State ===================== */
   const state = {
     settings: Object.assign(
-      { size: "sedang", rate: 0.85, speakOnTap: true, voiceURI: "" },
+      { size: "sedang", rate: 0.85, speakOnTap: true, voiceURI: "", gaya: "ceria" },
       LS.get("settings", {})
     ),
     custom: LS.get("custom", []),   // kartu buatan pengguna
@@ -63,6 +63,7 @@
     edit: false
   };
   const media = { foto: {}, audio: {} }; // id -> objectURL (foto) / Blob (audio)
+  const bundled = {};                   // id -> URL rekaman bawaan di assets/Suara (daftar di assets/Suara/index.json)
 
   // Hook opsional dari belajar.js agar favorit & statistik tersimpan per profil anak & tersinkron online
   let childHooks = {
@@ -72,6 +73,28 @@
     saveFavs: (fv) => { LS.set("favs", fv); }
   };
 
+  // Warna desain Figma per kategori: tab (pastel), tepi kartu (sedang), urutan tab.
+  const FIG = {
+    inti: ["#c9b8ff", "#8a77d4"], kebutuhan: ["#ffb98a", "#cb794a"], perasaan: ["#ffa9c6", "#ce6489"],
+    kegiatan: ["#93c7ff", "#518bc8"], makanan: ["#a8dc85", "#6aa04f"], orang: ["#79d7cc", "#429a92"],
+    tempat: ["#e3c08e", "#a9844e"], sekolah: ["#ffdd66", "#b59733"], sehat: ["#ff9e99", "#cd605b"],
+    tidur: ["#aab4f5", "#7079c7"], mandi: ["#8cdcf5", "#4c9bb6"], alatmakan: ["#7fd3a4", "#479a6f"],
+    hewan: ["#ffc069", "#be8235"], sifat: ["#d8c4f5", "#9a78c9"]
+  };
+  const FIG_URUT = Object.keys(FIG);
+  const figOf = (id) => FIG[id] || ["#dfe6f0", "#8794ab"];
+  const urutKat = (l) => l.slice().sort((a, b) => {
+    const x = FIG_URUT.indexOf(a.id), y = FIG_URUT.indexOf(b.id);
+    return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
+  });
+  // Contoh kalimat per kategori (ditampilkan di akhir papan, ketuk untuk mencoba).
+  const CONTOH = {
+    inti: ["saya", "mau", "lagi"], kebutuhan: ["saya", "haus"], perasaan: ["saya", "senang"],
+    kegiatan: ["saya", "mau", "main"], makanan: ["saya", "mau", "apel"], orang: ["saya", "sayang", "ibu"],
+    tempat: ["saya", "suka", "taman"], sekolah: ["tolong", "buka", "tas"], sehat: ["saya", "sakit perut"],
+    tidur: ["saya", "mau", "boneka"], mandi: ["saya", "mau", "handuk"], alatmakan: ["saya", "mau", "sendok"],
+    hewan: ["saya", "suka", "kucing"]
+  };
   const katOf = (id) => D.kategori.find((k) => k.id === id) || D.kategori[0];
 
   function allCards() {
@@ -91,8 +114,11 @@
     const vs = speechSynthesis.getVoices();
     if (!vs || !vs.length) return null;
     const isId = (v) => v.lang && v.lang.toLowerCase().replace("_", "-").startsWith("id");
+    // Utamakan suara perempuan yang natural (Edge "Gadis Online", Google), karena paling hangat untuk anak.
     return vs.find((v) => v.voiceURI === state.settings.voiceURI)
-      || vs.find((v) => isId(v) && /google|damayanti|gadis|ardi/i.test(v.name))
+      || vs.find((v) => isId(v) && /gadis/i.test(v.name) && /natural|online/i.test(v.name))
+      || vs.find((v) => isId(v) && /google/i.test(v.name))
+      || vs.find((v) => isId(v) && /gadis|damayanti|female|perempuan/i.test(v.name))
       || vs.find(isId)
       || null;
   }
@@ -111,24 +137,45 @@
     return nativeTTS;
   }
 
+  /* Gaya suara "ceria": nada lebih tinggi dan naik-turun seperti guru TK/SD yang bercerita kepada murid.
+     Kalimat dipecah per tanda baca; tanda ? dan ! diberi nada lebih tinggi supaya terdengar hidup. */
+  function gayaSuara(chunk) {
+    const base = Number(state.settings.rate) || 0.85;
+    if (state.settings.gaya === "biasa") return { rate: base, pitch: 1.0 };
+    const akhir = chunk.trim().slice(-1);
+    let pitch = 1.4, rate = Math.min(1.3, base * 1.06);
+    if (akhir === "!") { pitch = 1.6; rate = Math.min(1.3, rate * 1.05); }
+    else if (akhir === "?") { pitch = 1.55; }
+    else if (akhir === ",") { pitch = 1.45; }
+    return { rate, pitch: Math.min(2, pitch) };
+  }
+  function pecahKalimat(text) {
+    const parts = String(text).replace(/\s+/g, " ").trim().match(/[^.!?,;]+[.!?,;]*/g) || [String(text)];
+    return parts.map((p) => p.trim()).filter((p) => /[\p{L}\p{N}]/u.test(p));
+  }
+
   function speakWeb(text) {
     return new Promise((res) => {
       if (!("speechSynthesis" in window)) return res();
       try { speechSynthesis.resume(); } catch { /* abaikan */ }
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "id-ID";
-      u.rate = Number(state.settings.rate) || 0.85;
-      u.pitch = 1.0;
-      u.volume = 1.0;
+      const chunks = pecahKalimat(text);
+      if (!chunks.length) return res();
       const v = pickVoice();
-      if (v) u.voice = v;
       let done = false;
       const fin = () => { if (!done) { done = true; res(); } };
-      u.onend = fin;
-      u.onerror = fin;
       // Pengaman jika browser tidak memicu onend
-      setTimeout(fin, Math.max(2500, text.length * 140));
-      speechSynthesis.speak(u);
+      setTimeout(fin, Math.max(3000, text.length * 170 + chunks.length * 300));
+      chunks.forEach((c, i) => {
+        const g = gayaSuara(c);
+        const u = new SpeechSynthesisUtterance(c);
+        u.lang = "id-ID";
+        u.rate = g.rate;
+        u.pitch = g.pitch;
+        u.volume = 1.0;
+        if (v) u.voice = v;
+        if (i === chunks.length - 1) { u.onend = fin; u.onerror = fin; }
+        speechSynthesis.speak(u);
+      });
     });
   }
 
@@ -137,20 +184,26 @@
     const n = getNativeTTS();
     if (n) {
       try {
-        await n.speak({
-          text: String(text),
-          lang: "id-ID",
-          rate: Number(state.settings.rate) || 0.85,
-          pitch: 1.0,
-          volume: 1.0,
-          queueStrategy: 0
-        });
+        for (const c of pecahKalimat(text)) {
+          const g = gayaSuara(c);
+          await n.speak({ text: c, lang: "id-ID", rate: g.rate, pitch: g.pitch, volume: 1.0, queueStrategy: 1 });
+        }
         return;
       } catch (e) {
         console.warn("TTS native gagal, coba fallback browser:", e);
       }
     }
     await speakWeb(String(text));
+  }
+
+  function playUrl(url) {
+    return new Promise((res) => {
+      const a = new Audio(url);
+      currentAudio = a;
+      const done = () => { if (currentAudio === a) currentAudio = null; res(); };
+      a.onended = done; a.onerror = done;
+      a.play().catch(done);
+    });
   }
 
   function playBlob(blob) {
@@ -164,7 +217,17 @@
     });
   }
 
+  function setSpeaking(on) {
+    document.body.classList.toggle("bicara", on);
+    const b = $("#btnSpeak");
+    if (!b) return;
+    const sp = b.querySelector("span"), use = b.querySelector("use");
+    if (sp) sp.textContent = on ? "Berhenti" : "Bicara";
+    if (use) use.setAttribute("href", on ? "#i-stop" : "#i-speaker");
+  }
+
   function stopSpeech() {
+    setSpeaking(false);
     playToken++;
     try { const n = getNativeTTS(); if (n) n.stop().catch(() => {}); } catch { /* abaikan */ }
     try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch { /* abaikan */ }
@@ -183,8 +246,10 @@
     };
     for (const c of cards) {
       if (my !== playToken) return;
+      // Urutan: rekaman buatan pengguna > rekaman bawaan (assets/Suara) > suara otomatis.
       const blob = media.audio[c.id];
-      if (blob) { await flush(); if (my !== playToken) return; await playBlob(blob); }
+      const url = !blob && bundled[c.id];
+      if (blob || url) { await flush(); if (my !== playToken) return; await (blob ? playBlob(blob) : playUrl(encodeURI(url))); }
       else buf.push(c.ucap || c.teks);
     }
     if (my === playToken) await flush();
@@ -197,14 +262,15 @@
   };
 
   function visibleKats() {
-    if (state.levelFilter === "semua") return D.kategori;
+    if (state.levelFilter === "semua") return urutKat(D.kategori);
     const allow = LEVEL_KATS[state.levelFilter] || [];
-    return D.kategori.filter((k) => allow.includes(k.id));
+    return urutKat(D.kategori.filter((k) => allow.includes(k.id)));
   }
 
   function renderTabs() {
     const nav = $("#tabs");
-    nav.innerHTML = "";
+    nav.innerHTML = '<button type="button" class="tab-home" id="tabHome"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span>Beranda</span></button>';
+    $("#tabHome").onclick = () => $("#btnHome").click();
     nav.setAttribute("role", "tablist");
     const kats = visibleKats();
     if (!kats.some((k) => k.id === state.kat) && kats.length) state.kat = kats[0].id;
@@ -214,10 +280,16 @@
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", String(k.id === state.kat));
       b.style.setProperty("--kc", k.warna);
-      b.textContent = `${k.ikon} ${k.nama}`;
+      b.style.setProperty("--tc", figOf(k.id)[0]);
+      b.innerHTML = `<span class="tico" aria-hidden="true">${esc(k.ikon)}</span><span class="tn">${esc(k.nama)}</span>`;
       b.onclick = () => { state.kat = k.id; renderTabs(); renderGrid(); };
       nav.appendChild(b);
     });
+    const papan = $("#viewPapan");
+    if (papan) {
+      papan.style.setProperty("--tc", figOf(state.kat)[0]);
+      papan.style.setProperty("--kb", figOf(state.kat)[1]);
+    }
   }
 
   // Urutan: foto dari Mode Edit > foto nyata di assets/Foto/ > file foto/<id>.jpg > emoji sementara.
@@ -251,6 +323,7 @@
     const b = document.createElement("button");
     b.className = "card" + (c.hidden ? " is-hidden" : "");
     b.style.setProperty("--kc", katOf(c.kat).warna);
+    b.style.setProperty("--kb", figOf(c.kat)[1]);
     b.dataset.id = c.id;
     b.setAttribute("aria-label", c.teks + (c.hidden ? " (disembunyikan)" : ""));
     b.innerHTML = `<span class="pic">${picHTML(c)}</span><span class="label">${esc(c.teks)}</span>`
@@ -265,6 +338,8 @@
     $("#editBanner").hidden = !state.edit;
     const list = allCards().filter((c) => c.kat === state.kat && (state.edit || !c.hidden));
     list.forEach((c) => g.appendChild(cardEl(c)));
+    renderCore();
+    if (!state.edit) addContoh(g);
     if (state.edit) {
       const add = document.createElement("button");
       add.className = "card add";
@@ -275,14 +350,50 @@
     }
   }
 
+  // Baris kata inti yang selalu tampak di atas kartu.
+  function renderCore() {
+    const row = $("#coreRow");
+    if (!row) return;
+    row.innerHTML = "";
+    row.hidden = state.edit;
+    if (state.edit) return;
+    ["saya", "kamu", "mau", "tidak mau", "suka", "tolong", "lagi", "selesai", "ya", "tidak"].forEach((t) => {
+      const c = allCards().find((x) => x.kat === "inti" && x.teks === t && !x.hidden);
+      if (!c) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "core";
+      b.setAttribute("aria-label", c.teks);
+      b.innerHTML = `<span class="pic">${picHTML(c)}</span><span class="label">${esc(c.teks)}</span>`;
+      b.onclick = () => tapCard(c);
+      row.appendChild(b);
+    });
+  }
+
+  function addContoh(g) {
+    const kata = CONTOH[state.kat];
+    if (!kata) return;
+    const all = allCards().filter((c) => !c.hidden);
+    const cards = kata.map((t) => all.find((c) => c.kat === state.kat && c.teks === t) || all.find((c) => c.kat === "inti" && c.teks === t)).filter(Boolean);
+    if (cards.length < 2) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "contoh";
+    b.setAttribute("aria-label", "Coba contoh kalimat: " + cards.map((c) => c.teks).join(" "));
+    b.innerHTML = `<small>Contoh kalimat</small><span class="mini-row">${cards.map((c) => `<span class="mini">${picHTML(c)}</span>`).join("")}</span><strong>${esc(cards.map((c) => c.teks).join(" "))}</strong>`;
+    b.onclick = () => { state.strip = cards.map((c) => c.id); renderStrip(); playCards(cards); };
+    g.appendChild(b);
+  }
+
   function renderStrip() {
     const box = $("#stripItems");
     const map = new Map(allCards().map((c) => [c.id, c]));
     box.innerHTML = "";
     const saveBtn = $("#btnSaveFav");
     if (saveBtn) saveBtn.disabled = !state.strip.length;
+    const slots = (n) => '<span class="slot" aria-hidden="true"></span>'.repeat(Math.max(0, n));
     if (!state.strip.length) {
-      box.innerHTML = '<span class="strip-empty">Ketuk kartu untuk menyusun kalimat…</span>';
+      box.innerHTML = '<span class="strip-empty">Ketuk kartu untuk menyusun kalimat</span>' + slots(4);
       return;
     }
     state.strip.forEach((id, idx) => {
@@ -297,7 +408,10 @@
       el.onclick = () => { state.strip.splice(idx, 1); renderStrip(); };
       box.appendChild(el);
     });
-    box.scrollLeft = box.scrollWidth;
+    box.insertAdjacentHTML("beforeend", slots(8 - state.strip.length));
+    const lastItems = box.querySelectorAll(".s-item");
+    const li = lastItems[lastItems.length - 1];
+    if (li) box.scrollLeft = Math.max(0, li.offsetLeft + li.offsetWidth - box.clientWidth + 8);
   }
 
   /* ===================== Interaksi kartu ===================== */
@@ -348,7 +462,7 @@
     const favs = childHooks.getFavs();
     const map = new Map(allCards().map((c) => [c.id, c]));
     if (!favs.length) {
-      body.innerHTML = '<p class="muted">Belum ada kalimat favorit. Susun kalimat di papan bicara lalu ketuk tombol <strong>⭐</strong> untuk menyimpannya.</p>';
+      body.innerHTML = '<div class="empty"><svg class="kiki sm" aria-hidden="true"><use href="#kiki"/></svg><p class="muted">Belum ada kalimat favorit. Susun kalimat di papan bicara lalu ketuk tombol <strong>⭐</strong> untuk menyimpannya.</p></div>';
       return;
     }
     body.innerHTML = favs.map((f, idx) => {
@@ -716,7 +830,7 @@
     const items = statsItems();
     const body = $("#statsBody");
     if (!items.length) {
-      body.innerHTML = '<p class="muted">Belum ada catatan ketukan. Mulai dengan mengetuk beberapa kartu di papan bicara.</p>';
+      body.innerHTML = '<div class="empty"><svg class="kiki sm" aria-hidden="true"><use href="#kiki"/></svg><p class="muted">Belum ada catatan ketukan. Mulai dengan mengetuk beberapa kartu di papan bicara.</p></div>';
       return;
     }
     const total = items.reduce((s, x) => s + x.n, 0);
@@ -882,6 +996,7 @@
   function applySettings() {
     document.documentElement.dataset.size = state.settings.size;
     $("#setSize").value = state.settings.size;
+    $("#setGaya").value = state.settings.gaya;
     $("#setRate").value = state.settings.rate;
     $("#rateVal").textContent = Number(state.settings.rate).toFixed(2) + "×";
     $("#setTap").checked = !!state.settings.speakOnTap;
@@ -928,7 +1043,16 @@
       b.addEventListener("click", () => b.closest("dialog").close());
     });
 
-    $("#btnSpeak").onclick = () => { const c = stripCards(); if (c.length) playCards(c); };
+    $("#btnSpeak").onclick = async () => {
+      if (document.body.classList.contains("bicara")) { stopSpeech(); return; }
+      const c = stripCards();
+      if (!c.length) return;
+      const jalan = playCards(c);   // bagian awalnya sinkron: token sudah baru setelah baris ini
+      setSpeaking(true);
+      const my = playToken;
+      await jalan;
+      if (playToken === my) setSpeaking(false);
+    };
     $("#btnSaveFav").onclick = saveCurrentFav;
     $("#btnBack").onclick = () => { state.strip.pop(); renderStrip(); stopSpeech(); };
     $("#btnClear").onclick = () => { state.strip = []; renderStrip(); stopSpeech(); };
@@ -967,10 +1091,11 @@
     });
 
     $("#setSize").onchange = (e) => { state.settings.size = e.target.value; saveSettings(); };
+    $("#setGaya").onchange = (e) => { state.settings.gaya = e.target.value; saveSettings(); };
     $("#setRate").oninput = (e) => { state.settings.rate = Number(e.target.value); saveSettings(); };
     $("#setVoice").onchange = (e) => { state.settings.voiceURI = e.target.value; saveSettings(); };
     $("#setTap").onchange = (e) => { state.settings.speakOnTap = e.target.checked; saveSettings(); };
-    $("#btnTestVoice").onclick = () => playCards([{ id: "_tes", teks: "Halo, papan komunikasi sudah siap bersuara", ucap: "" }]);
+    $("#btnTestVoice").onclick = () => playCards([{ id: "_tes", teks: "Halo, teman-teman! Ayo kita ngobrol bareng. Kamu mau makan apa?", ucap: "" }]);
     $("#btnResetAll").onclick = async () => {
       if (!confirm("Hapus SEMUA data (profil anak, kartu buatan, foto, rekaman, catatan, pengaturan) di perangkat ini?")) return;
       Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k));
@@ -1100,6 +1225,10 @@
         else if (type === "audio") media.audio[id] = blob;
       }
     } catch (e) { console.warn("Penyimpanan media tidak tersedia:", e); }
+    try {
+      const r = await fetch("assets/Suara/index.json", { cache: "no-cache" });
+      if (r.ok) Object.assign(bundled, await r.json());
+    } catch { /* belum ada rekaman bawaan */ }
   }
 
   async function init() {
@@ -1140,8 +1269,8 @@
   }
 
   window.PAPAN = {
-    LS, DB, esc, slug, state, media, D,
-    allCards, katOf, cardPhotoSrc, picHTML, playCards, playBlob, speakText, stopSpeech,
+    LS, DB, esc, slug, state, media, bundled, D,
+    allCards, katOf, figOf, urutKat, cardPhotoSrc, picHTML, playCards, playBlob, playUrl, speakText, stopSpeech,
     renderTabs, renderGrid, renderStrip, renderStats, openPrintDialog, openVoiceManager, openFavDialog,
     populateVoices, applySettings, infoSuara,
     setChildHooks(h) { childHooks = Object.assign(childHooks, h); },

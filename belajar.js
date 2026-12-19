@@ -33,6 +33,7 @@
 
   function show(name) {
     P.stopSpeech();
+    if (window.STUDIO) window.STUDIO.stop();
     stopUcapAll();
     currentView = name;
     if (name === "beranda" || name === "anak" || name === "game" || name === "ucap") {
@@ -43,6 +44,7 @@
       if (el) el.hidden = v !== name;
     });
     document.body.classList.toggle("role-anak", name === "papan" && role === "anak");
+    document.body.classList.toggle("fig-navy", name === "beranda" || name === "papan");
     if (name === "beranda") { pinUnlocked = false; renderBeranda(); }
     if (name === "anak") renderAnakMenu();
     if (name === "pend") { resetIdleTimer(); renderPend(); autoPullAktif(); startPoll(); } else { stopPoll(); }
@@ -51,6 +53,18 @@
       P.renderTabs(); P.renderGrid(); P.renderStrip();
     }
     window.scrollTo(0, 0);
+    if (name === "beranda" || name === "anak" || name === "panduan") kikiBicara(`#view${name[0].toUpperCase() + name.slice(1)} .bubble`);
+  }
+
+  // Kiki membacakan isi gelembung ucapannya setiap halaman baru dibuka.
+  let kikiTimer = null;
+  function kikiBicara(selector, kalimat) {
+    clearTimeout(kikiTimer);
+    kikiTimer = setTimeout(() => {
+      const b = document.querySelector(selector);
+      const t = kalimat || (b && b.textContent.trim());
+      if (b && b.offsetParent !== null && t) bicara(t);
+    }, 350);
   }
 
   /* ===================== Profil anak & data per anak ===================== */
@@ -322,6 +336,7 @@
   /* ===================== Beranda & menu anak ===================== */
   function renderBeranda() {
     updateCloudBadge();
+    renderPintasan();
     const sel = $("#selAnak"), l = daftarAnak();
     sel.innerHTML = l.length ? l.map((a) => `<option value="${esc(a.id)}">${esc(a.nama)} (${esc(a.kode)})</option>`).join("")
       : '<option value="">(belum ada identitas anak)</option>';
@@ -338,6 +353,31 @@
       } else {
         kodeEl.hidden = true; if (salinBtn) salinBtn.hidden = true;
       }
+    }
+  }
+
+  // Pintasan kategori + pratinjau kartu di tombol Anak (desain Figma).
+  function renderPintasan() {
+    const box = $("#katShortcuts");
+    if (box) {
+      box.innerHTML = "";
+      P.urutKat(P.D.kategori).forEach((k) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pintas";
+        b.style.setProperty("--tc", P.figOf(k.id)[0]);
+        b.innerHTML = `<span class="pi" aria-hidden="true">${esc(k.ikon)}</span><span>${esc(k.nama)}</span>`;
+        b.onclick = () => { role = "anak"; P.state.kat = k.id; show("papan"); };
+        box.appendChild(b);
+      });
+    }
+    const mini = $("#anakMini");
+    if (mini) {
+      const all = P.allCards();
+      mini.innerHTML = [["inti", "saya"], ["inti", "mau"], ["kegiatan", "main"]].map(([k, t]) => {
+        const c = all.find((x) => x.kat === k && x.teks === t);
+        return c ? `<span class="mini">${P.picHTML(c)}<b>${esc(c.teks)}</b></span>` : "";
+      }).join("");
     }
   }
 
@@ -672,7 +712,7 @@
     const a = getA();
     $("#gameTitle").textContent = "Belajar & Main";
     $("#gameBody").innerHTML = `
-      <div class="mascot"><span class="mc">🐤</span><div class="bubble">Halo ${esc((anakAktif() || {}).nama || "")}! Aku Kiki. Ayo main tebak gambar!</div></div>
+      <div class="mascot"><svg class="kiki md" aria-hidden="true"><use href="#kiki"/></svg><div class="bubble">Halo ${esc((anakAktif() || {}).nama || "")}! Aku Kiki. Ayo main tebak gambar!</div></div>
       <div class="levels">${B.level.map((L) => {
         const buka = levelTerbuka(a, L.no);
         const s = sesiLevel(a, L.no).slice(-3);
@@ -765,7 +805,15 @@
     renderSoal();
   }
 
-  const bicara = (t) => P.playCards([{ id: "_g", teks: t, ucap: "" }]);
+  // Kalimat tetap Kiki memakai rekaman (kalau ada); kalimat lain diucapkan suara otomatis.
+  const kikiKartu = (t) => ({ id: B.kikiLines.some((l) => l.t === t) ? B.kikiId(t) : "_g", teks: t, ucap: "" });
+  const bicara = (t) => P.playCards([kikiKartu(t)]);
+  // "Mana yang namanya ..." = rekaman Kiki + rekaman nama benda (kata kartu).
+  const bicaraSoal = (q) => {
+    const awal = "Mana yang namanya ";
+    if (q.t && q.prompt.startsWith(awal)) P.playCards([kikiKartu(awal.trim()), q.t]);
+    else bicara(q.prompt);
+  };
   const bubble = (t) => { const b = $("#gameBody .bubble"); if (b) b.textContent = t; };
 
   function nadaCeria(tipe = "ok") {
@@ -799,17 +847,17 @@
     const modeB = G.tahap === 1 && q.mode === "B";
     $("#gameBody").innerHTML = `
       <div class="dots" aria-label="Soal ${G.i + 1} dari ${G.soal.length}">${dots}</div>
-      <div class="mascot"><span class="mc">🐤</span><div class="bubble">${esc(q.prompt)}</div>
+      <div class="mascot"><svg class="kiki md" aria-hidden="true"><use href="#kiki"/></svg><div class="bubble">${esc(q.prompt)}</div>
         <button class="btn" id="ulang" aria-label="Ulangi suara">Ulang</button></div>
       ${modeB ? `<div class="besar">${P.picHTML(q.t)}</div>` : ""}
       <div class="pilihan ${modeB ? "kata" : ""}">${q.pilih.map((c, k) => modeB
         ? `<button class="choice kata" data-k="${k}"><span class="lbl">${esc(c.teks)}</span></button>`
         : `<button class="choice" data-k="${k}" aria-label="${esc(c.teks)}"><span class="pic">${P.picHTML(c)}</span>${photoOK[c.id] ? "" : `<span class="lbl">${esc(c.teks)}</span>`}</button>`).join("")}</div>
       <div class="row end"><button class="btn" id="stopGame">Selesai</button></div>`;
-    $("#ulang").onclick = () => bicara(q.prompt);
+    $("#ulang").onclick = () => bicaraSoal(q);
     $("#stopGame").onclick = () => { if (confirm("Berhenti dan kembali ke menu?")) { P.stopSpeech(); renderGameMenu(); } };
     document.querySelectorAll("#gameBody .choice").forEach((b) => b.onclick = () => jawab(q, q.pilih[Number(b.dataset.k)], b));
-    setTimeout(() => bicara(q.prompt), 250);
+    setTimeout(() => bicaraSoal(q), 250);
   }
 
   function jawab(q, c, btn) {
@@ -819,12 +867,12 @@
       btn.classList.add("ok");
       if (q.salah === 0) G.benar++;
       nadaCeria("ok");
-      bubble("Pintar!"); bicara("Pintar!");
+      bubble("Pintar sekali! Hebat!"); bicara("Pintar sekali! Hebat!");
       setTimeout(() => { G.i++; renderSoal(); }, 1400);
     } else {
       q.salah++;
       btn.disabled = true;
-      bubble("Coba lagi ya"); bicara("Coba lagi ya");
+      bubble("Hampir! Coba lagi ya!"); bicara("Hampir! Coba lagi ya!");
       if (q.salah >= 2) {
         const idx = q.pilih.findIndex((x) => x.id === q.t.id);
         document.querySelectorAll("#gameBody .choice")[idx].classList.add("petunjuk");
@@ -841,7 +889,7 @@
     const pct = Math.round(akurasi(hasil) * 100);
     $("#gameTitle").textContent = "Selesai!";
     $("#gameBody").innerHTML = `
-      <div class="mascot"><span class="mc">🐤</span><div class="bubble">${pct >= 80 ? "Hebat sekali!" : "Bagus! Ayo coba lagi."}</div></div>
+      <div class="mascot"><svg class="kiki md" aria-hidden="true"><use href="#kiki"/></svg><div class="bubble">${pct >= 80 ? "Hebat sekali!" : "Bagus! Ayo coba lagi."}</div></div>
       <div class="hasil">
         <p><strong>${hasil.benar} dari ${hasil.total}</strong> benar pada percobaan pertama.</p>
         ${baruBuka ? `<p class="buka">Level ${G.level + 1} terbuka!</p>` : ""}</div>
@@ -859,11 +907,13 @@
     ["rekaman", "Rekaman Latihan"],
     ["level", "Level"],
     ["kartu", "Kartu & Suara"],
+    ["studio", "Studio Rekam"],
     ["data", "Anak & Online"]
   ];
   let tabPend = "skor", periode = "minggu", tglPilih = "", tahapSesi = "Recall", lastToast = "";
 
   function renderPend() {
+    if (window.STUDIO) window.STUDIO.stop();
     updateCloudBadge();
     const nav = $("#pendTabs");
     nav.innerHTML = "";
@@ -880,11 +930,11 @@
     const a = anakAktif();
     $("#pendTitle").textContent = a ? `Pendamping · ${a.nama} (${a.kode})` : "Pendamping";
     const body = $("#pendBody");
-    if (!a && tabPend !== "data") {
+    if (!a && tabPend !== "data" && tabPend !== "studio") {
       body.innerHTML = '<p>Belum ada identitas anak. Buka tab <strong>Anak &amp; Online</strong> untuk menambah anak atau menautkan Kode Anak.</p>';
       return;
     }
-    ({ skor: tabSkor, target: tabTarget, rekaman: tabRekaman, level: tabLevel, kartu: tabKartu, data: tabData })[tabPend](body);
+    ({ skor: tabSkor, target: tabTarget, rekaman: tabRekaman, level: tabLevel, kartu: tabKartu, studio: (b) => window.STUDIO.render(b), data: tabData })[tabPend](body);
   }
 
   const kartuById = () => new Map(P.allCards().map((c) => [c.id, c]));
@@ -1098,7 +1148,7 @@
             <button class="btn ${st.kuasai ? "btn-primary" : ""}" data-del="1">${st.kuasai ? "Arsipkan" : "Hapus"}</button>
           </div>
         </div>`;
-      }).join("") || '<p class="muted">Belum ada kata target.</p>'}</div>
+      }).join("") || '<div class="empty"><svg class="kiki sm" aria-hidden="true"><use href="#kiki"/></svg><p class="muted">Belum ada kata target.</p></div>'}</div>
       ${arsip ? `<div class="card-box" style="margin-top:.8rem"><h3>Kata Sudah Lulus (100% Pass)</h3><div>${arsip}</div></div>` : ""}
       <div class="field"><label for="catHari">Catatan pengamatan (${esc(hari)})</label>
         <textarea id="catHari" rows="2" placeholder="Misalnya: anak lebih fokus setelah makan pagi">${esc(a.catatan[hari] || "")}</textarea></div>`;
@@ -1190,7 +1240,7 @@
             <button type="button" class="btn btn-danger" data-rdel="${esc(r.id)}">Hapus</button>
           </div>
         </div>`;
-      }).join("") || '<p class="muted">Belum ada rekaman latihan ucap dari anak ini.</p>'}`;
+      }).join("") || '<div class="empty"><svg class="kiki sm" aria-hidden="true"><use href="#kiki"/></svg><p class="muted">Belum ada rekaman latihan ucap dari anak ini.</p></div>'}`;
 
     $("#selDurasiUcap").onchange = (e) => {
       const x = getA(idAnak); x.ucapDurasi = Number(e.target.value) || 5; saveA(x, idAnak, true);
@@ -1302,7 +1352,7 @@
           <button class="btn" data-salin="${esc(k.kode)}">Salin Kode</button>
           <button class="btn" data-ubah="${esc(k.id)}">Ubah</button>
           <button class="btn btn-danger" data-hapus="${esc(k.id)}">Hapus</button>
-        </div></div>`).join("") || '<p class="muted">Belum ada identitas anak.</p>'}
+        </div></div>`).join("") || '<div class="empty"><svg class="kiki sm" aria-hidden="true"><use href="#kiki"/></svg><p class="muted">Belum ada identitas anak.</p></div>'}
       <div class="row" style="margin-bottom:1rem">
         <button class="btn btn-primary" id="tbAnak">+ Tambah anak</button>
         <button class="btn" id="tbPantau">Pantau Anak via Kode</button>
@@ -1450,7 +1500,7 @@
     $("#goPend").onclick = () => mintaAksesPendamping(() => { role = "pend"; show("pend"); });
     $("#goPanduan").onclick = () => { renderPanduan(); show("panduan"); };
     $("#goPapan").onclick = () => { role = "anak"; show("papan"); };
-    $("#goGame").onclick = () => { show("game"); renderGameMenu(); };
+    $("#goGame").onclick = () => { show("game"); renderGameMenu(); kikiBicara("#gameBody .bubble", "Halo! Aku Kiki. Ayo main tebak gambar!"); };
     $("#goUcap").onclick = bukaLatihanUcap;
     $("#gameBack").onclick = () => { P.stopSpeech(); show("anak"); };
     $("#ucapBack").onclick = () => { stopUcapAll(); P.stopSpeech(); show("anak"); };
@@ -1588,7 +1638,8 @@
     obIdx = 0;
     const splash = $("#splash");
     splash.hidden = false;
-    $("#splashQuick").hidden = true;
+    splash.onclick = null;
+    $("#splashHero").hidden = true;
     $("#splashIntro").hidden = false;
     $("#obSkip").hidden = false;
     renderObSlide();
@@ -1623,13 +1674,22 @@
     }
     updateCloudBadge();
     const splash = $("#splash");
+    const start = $("#splashStart"), dots = $("#splashDots");
+    $("#splashHero").hidden = false;
+    $("#splashIntro").hidden = true;
     if (!LS.get("sudahMulai", false)) {
-      bukaOnboarding(false);
+      // Pertama kali: sapaan Kiki dengan tombol, lalu panduan.
+      dots.hidden = true;
+      start.hidden = false;
+      start.onclick = () => { bukaOnboarding(false); bicara("Halo! Aku Kiki. Yuk ngobrol pakai gambar."); };
     } else {
-      $("#splashQuick").hidden = false;
-      $("#splashIntro").hidden = true;
-      $("#obSkip").hidden = true;
-      setTimeout(() => { splash.hidden = true; show("beranda"); }, 650);
+      // Pengguna lama: sapaan singkat, ketuk di mana saja untuk lanjut.
+      start.hidden = true;
+      dots.hidden = false;
+      let selesai = false;
+      const tutup = () => { if (selesai) return; selesai = true; splash.onclick = null; splash.hidden = true; show("beranda"); };
+      splash.onclick = tutup;
+      setTimeout(tutup, 1500);
     }
   }
   mulai();

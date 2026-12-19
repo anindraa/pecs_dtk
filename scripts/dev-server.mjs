@@ -21,7 +21,43 @@ const MIME = {
   ".ico": "image/x-icon"
 };
 
+// Studio Rekam menyimpan file suara langsung ke assets/Suara (hanya dari komputer ini, bukan dari HP lain).
+const PROJECT = path.resolve(ROOT, "..");
+const SUARA_DIRS = [path.join(PROJECT, "assets", "Suara"), path.join(ROOT, "assets", "Suara")];
+const LOKAL = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+function tulisIndeks() {
+  const idx = {};
+  for (const f of fs.readdirSync(SUARA_DIRS[0])) {
+    if (/\.(wav|mp3|ogg)$/i.test(f)) idx[f.replace(/\.[^.]+$/, "")] = "assets/Suara/" + f;
+  }
+  for (const dir of SUARA_DIRS) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "index.json"), JSON.stringify(idx, null, 1));
+  }
+}
+function tanganiSuara(req, res) {
+  const id = decodeURIComponent((req.url || "").split("?")[0].slice("/api/suara/".length));
+  const ok = (code, msg) => { res.writeHead(code, { "Content-Type": "text/plain; charset=utf-8" }); res.end(msg); };
+  if (!LOKAL.has(req.socket.remoteAddress)) return ok(403, "Hanya dari komputer ini");
+  if (!/^[a-z0-9_-]{1,120}$/.test(id)) return ok(400, "ID tidak valid");
+  fs.mkdirSync(SUARA_DIRS[0], { recursive: true });
+  if (req.method === "DELETE") {
+    for (const dir of SUARA_DIRS) fs.rmSync(path.join(dir, id + ".wav"), { force: true });
+    tulisIndeks();
+    return ok(200, "dihapus");
+  }
+  const chunks = []; let size = 0;
+  req.on("data", (c) => { size += c.length; if (size > 3_000_000) { req.destroy(); } else chunks.push(c); });
+  req.on("end", () => {
+    if (size > 3_000_000 || !size) return ok(400, "Ukuran tidak valid");
+    for (const dir of SUARA_DIRS) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, id + ".wav"), Buffer.concat(chunks)); }
+    tulisIndeks();
+    ok(200, "tersimpan");
+  });
+}
+
 const server = http.createServer((req, res) => {
+  if ((req.url || "").startsWith("/api/suara/") && (req.method === "POST" || req.method === "DELETE")) return tanganiSuara(req, res);
   const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
   const safePath = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, "");
   let filePath = path.join(ROOT, safePath === "/" ? "index.html" : safePath);

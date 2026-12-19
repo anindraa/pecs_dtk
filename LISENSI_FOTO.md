@@ -30,3 +30,17 @@ Isi tabel ini setiap kali menambahkan file foto nyata ke folder `foto/`.
 
 ## Foto di `assets/Foto/` (dari Drive kelompok)
 Semua foto di `assets/Foto/` berasal dari folder Drive kelompok (dikumpulkan dari berbagai sumber, beberapa masih berwatermark stok atau dibuat dengan AI). Nama berkas = id kartu. **Sumber dan lisensi tiap foto belum diverifikasi**, jadi periksa dulu sebelum aplikasi dipublikasikan atau diuji ke pasien.
+
+### Foto tambahan dari sumber terbuka
+Diambil dari Wikimedia Commons / Openverse (lisensi terbuka). Cantumkan atribusi ini jika aplikasi dipublikasikan.
+
+| Kartu | Sumber | Lisensi |
+|---|---|---|
+| `hewan-kupu-kupu` | Wikimedia Commons: "Monarch butterfly male (52341).jpg" | CC BY-SA 4.0 |
+| `hewan-lebah` | Wikimedia Commons: "Honey bee drinking from a wet stone.jpg" | CC BY-SA 4.0 |
+| `hewan-elang` | Wikimedia Commons: "Golden eagle perched on rock - DPLA" (Warren Garst) | CC BY-SA 4.0 |
+| `hewan-capung` | Openverse/Flickr: "Black and white dragonfly" (brewbooks) | CC BY-SA 2.0 |
+| `sifat-besar` | Wikimedia Commons: "African Elephant at Amboseli National Park-070A5584.jpg" (Bijay Chaurasia) | CC BY-SA 4.0 |
+| `sifat-kecil` | Wikimedia Commons: "Macro photograph of an ant foraging on a flower bud.jpg" | CC BY-SA 4.0 |
+| `sifat-bersih` | Wikimedia Commons: "Washing hands (cropped).jpg" (Sgt. Grace L. Waladkewics) | Domain publik |
+| `orang-teman` | Wikimedia Commons: "Clowning around.jpg" | CC BY-SA 4.0 |
