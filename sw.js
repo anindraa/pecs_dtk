@@ -1,6 +1,6 @@
 /* Service worker: membuat web bisa dibuka offline setelah dimuat sekali.
    Strategi: tampilkan dari cache dulu, perbarui di latar belakang (versi baru muncul pada pemuatan berikutnya). */
-const CACHE = "papan-komunikasi-v4";
+const CACHE = "papan-komunikasi-v5";
 const ASSETS = [
   "./",
   "index.html",

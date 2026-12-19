@@ -27,3 +27,6 @@ Isi tabel ini setiap kali menambahkan file foto nyata ke folder `foto/`.
 
 ## Catatan Etik & Validasi Klinis
 - Sebelum diujicobakan langsung ke pasien anak (misalnya di RSJ Menur), rancangan kosakata, foto nyata, dan lembar penilaian terapis perlu divalidasi bersama terapis dan dikonsultasikan izin etiknya kepada dosen pembimbing (Dr. Joko).
+
+## Foto di `assets/Foto/` (dari Drive kelompok)
+Semua foto di `assets/Foto/` berasal dari folder Drive kelompok (dikumpulkan dari berbagai sumber, beberapa masih berwatermark stok atau dibuat dengan AI). Nama berkas = id kartu. **Sumber dan lisensi tiap foto belum diverifikasi**, jadi periksa dulu sebelum aplikasi dipublikasikan atau diuji ke pasien.
