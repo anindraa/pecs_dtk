@@ -20,7 +20,7 @@
     }
   };
 
-  const DEFAULT_CFG = { url: "", anonKey: "", enabled: false };
+  const DEFAULT_CFG = { url: "https://supabase.com/dashboard/project/iyqkvzijqaogoosnrhrw/settings/api-keys", anonKey: "sb_publishable_2HCb-5sV4eaZCIPGyZxCdA_l2Q2oxSl", enabled: false };
   const listeners = new Set();
 
   function cleanUrl(u) {

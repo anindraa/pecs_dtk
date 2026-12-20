@@ -1236,6 +1236,7 @@
     ["kartu", "Kartu & Cetak"],
     ["observasi", "Observasi Harian"],
     ["latihan", "Latihan Rumah"],
+    ["rekaman", "Rekaman Latihan"],
     ["studio", "Studio Rekam"],
     ["laporan", "Laporan (Lihat)"],
     ["data", "Anak & Akses Terapis"]
@@ -1243,6 +1244,7 @@
   const TAB_TERAPIS = [
     ["skor", "Skor & Laporan"],
     ["target", "Target & Skor 0/1/2"],
+    ["rekaman", "Rekaman Latihan"],
     ["level", "Level"],
     ["kartu", "Cetak & Suara"]
   ];
@@ -1279,6 +1281,7 @@
       laporan: tabLaporanWali,
       skor: tabSkor,
       target: tabTarget,
+      rekaman: tabRekaman,
       level: tabLevel,
       kartu: tabKartu,
       studio: (b) => window.STUDIO.render(b),
@@ -2305,9 +2308,14 @@
     if ($("#panduanBack")) $("#panduanBack").onclick = () => show(panduanReturnView || prevView || "beranda");
     $("#goPapan").onclick = () => { papanFromShortcut = false; role = "anak"; show("papan"); };
     $("#goGame").onclick = () => { show("game"); renderGameMenu(); kikiBicara("#gameBody .bubble", "Halo! Aku Kiki. Ayo main tebak gambar!"); };
-    // Latihan Ucap dinonaktifkan pada V3 Tahap 1
     const goUcap = $("#goUcap");
-    if (goUcap) goUcap.hidden = true;
+    if (goUcap) {
+      goUcap.hidden = false;
+      goUcap.onclick = () => {
+        if (LS.get("consentUcap", false)) mulaiLatihanUcap();
+        else $("#dlgConsentUcap").showModal();
+      };
+    }
     $("#gameBack").onclick = () => { P.stopSpeech(); show("anak"); };
     $("#ucapBack").onclick = () => { stopUcapAll(); P.stopSpeech(); show("anak"); };
     $("#btnSetujuUcap").onclick = () => { LS.set("consentUcap", true); $("#dlgConsentUcap").close(); mulaiLatihanUcap(); };
