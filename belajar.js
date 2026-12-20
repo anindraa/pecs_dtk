@@ -9,21 +9,98 @@
   const pad = (n) => String(n).padStart(2, "0");
   const acak = (a) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 
+  /* ===================== Modal Kustom Pengganti alert/confirm/prompt ===================== */
+  function showAppModal({ title = "Informasi", msg = "", mode = "alert", defaultValue = "", placeholder = "" }) {
+    const dlg = $("#dlgAppModal");
+    if (!dlg) {
+      if (mode === "confirm") return Promise.resolve(window.confirm(msg));
+      if (mode === "prompt") return Promise.resolve(window.prompt(msg, defaultValue));
+      window.alert(msg);
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      $("#appModalTitle").textContent = title;
+      $("#appModalMsg").textContent = msg;
+      const inpWrap = $("#appModalInputWrap");
+      const inp = $("#appModalInput");
+      const btnCancel = $("#appModalCancel");
+      const btnOk = $("#appModalOk");
+      const btnClose = $("#appModalClose");
+
+      const isPrompt = mode === "prompt";
+      const isConfirm = mode === "confirm" || isPrompt;
+      inpWrap.hidden = !isPrompt;
+      btnCancel.hidden = !isConfirm;
+      if (isPrompt) {
+        inp.value = defaultValue || "";
+        inp.placeholder = placeholder || "";
+      }
+
+      let settled = false;
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        btnOk.onclick = null;
+        btnCancel.onclick = null;
+        btnClose.onclick = null;
+        inp.onkeydown = null;
+        dlg.oncancel = null;
+        if (dlg.open) dlg.close();
+        resolve(val);
+      };
+
+      btnOk.onclick = () => finish(isPrompt ? inp.value : true);
+      btnCancel.onclick = () => finish(isPrompt ? null : false);
+      btnClose.onclick = () => finish(isPrompt ? null : false);
+      dlg.oncancel = (e) => { e.preventDefault(); finish(isPrompt ? null : false); };
+      if (isPrompt) {
+        inp.onkeydown = (e) => {
+          if (e.key === "Enter") { e.preventDefault(); finish(inp.value); }
+        };
+      }
+      dlg.showModal();
+      if (isPrompt) setTimeout(() => { inp.focus(); inp.select(); }, 30);
+      else setTimeout(() => btnOk.focus(), 30);
+    });
+  }
+  const uiAlert = (msg, title = "Informasi") => showAppModal({ title, msg, mode: "alert" });
+  const uiConfirm = (msg, title = "Konfirmasi") => showAppModal({ title, msg, mode: "confirm" });
+  const uiPrompt = (msg, defaultValue = "", title = "Masukkan Data") => showAppModal({ title, msg, mode: "prompt", defaultValue });
+  let toastTimer = null;
+  function showToast(msg, ms = 2400) {
+    const el = $("#appToast");
+    if (!el) { uiAlert(msg); return; }
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, ms);
+  }
+  window.UI_MODAL = { alert: uiAlert, confirm: uiConfirm, prompt: uiPrompt, toast: showToast };
+
   /* ===================== Tampilan, navigasi & auto-lock 5 menit ===================== */
-  const VIEWS = ["beranda", "anak", "game", "ucap", "pend", "panduan", "papan"];
-  let role = "beranda", afterAnak = null, pinUnlocked = false, currentView = "beranda";
+  const VIEWS = ["beranda", "anak", "game", "ucap", "pend", "panduan", "papan", "print"];
+  let role = "beranda", afterAnak = null, pinUnlocked = false, currentView = "beranda", prevView = "beranda", printReturnView = "pend", panduanReturnView = "beranda", papanFromShortcut = false;
   let syncPollTimer = null, idleTimer = null;
   const IDLE_MS = 5 * 60 * 1000;
+  const isChildLocked = () => !!LS.get("childLock", false);
+  function setChildLocked(on) {
+    LS.set("childLock", !!on);
+    document.body.classList.toggle("child-locked", !!on);
+    const btnLock = $("#btnChildLock");
+    const btnUnlock = $("#btnChildUnlock");
+    if (btnLock) btnLock.hidden = !!on;
+    if (btnUnlock) btnUnlock.hidden = !on;
+  }
 
   function resetIdleTimer() {
     if (idleTimer) clearTimeout(idleTimer);
     if (!pinUnlocked) return;
     idleTimer = setTimeout(() => {
       pinUnlocked = false;
-      if (currentView === "pend" || (currentView === "papan" && role === "pend")) {
+      if (currentView === "pend" || ((currentView === "papan" || currentView === "print") && (role === "wali" || role === "terapis"))) {
         role = "beranda";
         show("beranda");
-        alert("Menu Pendamping dikunci otomatis karena tidak aktif selama 5 menit.");
+        uiAlert("Menu Pendamping dikunci otomatis karena tidak aktif selama 5 menit.");
       }
     }, IDLE_MS);
   }
@@ -32,28 +109,45 @@
   });
 
   function show(name) {
+    if (isChildLocked() && name !== "papan") {
+      name = "papan";
+      role = "anak";
+    }
     P.stopSpeech();
     if (window.STUDIO) window.STUDIO.stop();
     stopUcapAll();
+    if (name !== currentView) {
+      prevView = currentView;
+      if (name === "panduan") panduanReturnView = currentView;
+    }
     currentView = name;
     if (name === "beranda" || name === "anak" || name === "game" || name === "ucap") {
-      if (role !== "pend") { pinUnlocked = false; if (idleTimer) clearTimeout(idleTimer); }
+      if (role !== "wali" && role !== "terapis") { pinUnlocked = false; if (idleTimer) clearTimeout(idleTimer); }
     }
     VIEWS.forEach((v) => {
       const el = $("#view" + v[0].toUpperCase() + v.slice(1));
       if (el) el.hidden = v !== name;
     });
     document.body.classList.toggle("role-anak", name === "papan" && role === "anak");
+    document.body.classList.toggle("child-locked", isChildLocked() && name === "papan");
+    const btnLock = $("#btnChildLock");
+    const btnUnlock = $("#btnChildUnlock");
+    if (btnLock) btnLock.hidden = isChildLocked() || role !== "anak";
+    if (btnUnlock) btnUnlock.hidden = !isChildLocked();
     document.body.classList.toggle("fig-navy", name === "beranda" || name === "papan");
     if (name === "beranda") { pinUnlocked = false; renderBeranda(); }
     if (name === "anak") renderAnakMenu();
     if (name === "pend") { resetIdleTimer(); renderPend(); autoPullAktif(); startPoll(); } else { stopPoll(); }
     if (name === "papan") {
-      P.setEdit(role === "pend" && P.state.edit);
+      P.setEdit(role === "wali" && P.state.edit);
       P.renderTabs(); P.renderGrid(); P.renderStrip();
     }
+    hideTutorialOverlayOnly();
     window.scrollTo(0, 0);
-    if (name === "beranda" || name === "anak" || name === "panduan") kikiBicara(`#view${name[0].toUpperCase() + name.slice(1)} .bubble`);
+    if (["anak", "game", "pend", "panduan"].includes(name)) {
+      if (name === "beranda" || name === "anak" || name === "panduan") kikiBicara(`#view${name[0].toUpperCase() + name.slice(1)} .bubble`);
+    }
+    scheduleAutoTutorial(name);
   }
 
   // Kiki membacakan isi gelembung ucapannya setiap halaman baru dibuka.
@@ -82,8 +176,31 @@
     return l.some((a) => a.id === id) ? id : (l[0] ? l[0].id : "");
   };
   const anakAktif = () => daftarAnak().find((a) => a.id === aktifId()) || null;
-  const kosong = () => ({ target: [], obs: [], game: [], catatan: {}, bukaLevel: 1, dikuasai: [], favorit: [], stats: {}, rekaman: [], ucapDurasi: 5, updatedAt: 0 });
+  const kosong = () => ({ target: [], obs: [], observasiHarian: [], latihanRumah: {}, game: [], konflikResolusi: [], catatan: {}, bukaLevel: 1, dikuasai: [], favorit: [], stats: {}, rekaman: [], ucapDurasi: 5, updatedAt: 0 });
   const getA = (id = aktifId()) => Object.assign(kosong(), id ? LS.get("a:" + id, {}) : {});
+
+  function buatMetaPeristiwa(jenis) {
+    const dev = S && S.getDeviceId ? S.getDeviceId() : "dev-lokal";
+    const pencatat = role === "terapis" ? "terapis" : "wali";
+    const waktu = Date.now();
+    const id_peristiwa = `${jenis}-${waktu.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    return { id_peristiwa, pencatat, perangkat: dev, waktu };
+  }
+
+  function kirimPeristiwa(prof, jenis, item) {
+    if (!S || !S.isConfigured() || !prof || !prof.kode || !item || !item.id_peristiwa) return;
+    const auth = role === "terapis" && prof.terapisInvite && prof.terapisInvite.code
+      ? { inviteCode: prof.terapisInvite.code }
+      : {};
+    S.pushEvents(prof.kode, [{
+      id_peristiwa: item.id_peristiwa,
+      jenis,
+      pencatat: item.pencatat || (role === "terapis" ? "terapis" : "wali"),
+      perangkat: item.perangkat || (S.getDeviceId ? S.getDeviceId() : "dev-lokal"),
+      waktu: item.waktu || item.t || Date.now(),
+      payload: item
+    }], auth);
+  }
 
   function saveA(a, id = aktifId(), skipPush = false) {
     if (!id) return;
@@ -108,11 +225,39 @@
     }
   });
 
-  function tambahAnak(nama, catatan = "", kodeOverride = "") {
+  if (P.setPrintHooks) {
+    P.setPrintHooks({
+      open: () => {
+        if (currentView !== "print") printReturnView = currentView;
+        show("print");
+      },
+      close: () => {
+        show(printReturnView || "beranda");
+      }
+    });
+  }
+
+  function buatKodeTerapis() {
+    const ch = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let out = "TRP-";
+    for (let i = 0; i < 4; i++) out += ch[Math.floor(Math.random() * ch.length)];
+    return out;
+  }
+
+  function tambahAnak(nama, catatan = "", kodeOverride = "", extra = {}) {
     const l = daftarAnak();
     const id = "k" + Date.now().toString(36);
     const kode = kodeOverride || (S ? S.buatKodeAnak() : ("AAC-" + Math.floor(1000 + Math.random() * 9000)));
-    const prof = { id, kode, nama: nama.trim(), catatan: String(catatan || "").trim(), dibuat: Date.now() };
+    const prof = {
+      id,
+      kode,
+      nama: nama.trim(),
+      catatan: String(catatan || "").trim(),
+      bawah2Tahun: !!extra.bawah2Tahun,
+      consentAt: extra.consentAt || Date.now(),
+      terapisInvite: extra.terapisInvite || { code: "", active: false, izinObservasi: false, createdAt: 0, revokedAt: 0 },
+      dibuat: Date.now()
+    };
     l.push(prof);
     LS.set("anak", l); LS.set("anakAktif", id);
     if (S && S.isConfigured()) S.schedulePush(prof, getA(id));
@@ -120,6 +265,34 @@
   }
 
   /* ===================== Sinkronisasi Online (Opt-in + Merge Per Catatan) ===================== */
+  function formatLastSync(id) {
+    const ts = Number(LS.get(id ? `lastSyncAt:${id}` : "lastSyncAt", 0)) || Number(LS.get("lastSyncAt", 0));
+    if (!ts) return "Belum pernah sinkron";
+    const d = new Date(ts);
+    const now = new Date();
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    if (sameDay) return `Terakhir sinkron: ${hm}`;
+    return `Terakhir sinkron: ${d.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} ${hm}`;
+  }
+
+  function recordLastSync(id) {
+    const now = Date.now();
+    LS.set("lastSyncAt", now);
+    if (id) LS.set(`lastSyncAt:${id}`, now);
+  }
+
+  function refreshSyncIndicators() {
+    const prof = anakAktif();
+    const txt = formatLastSync(prof ? prof.id : "");
+    const pending = S ? S.pendingCount() : 0;
+    const extra = pending ? ` · ${pending} antrean offline` : "";
+    const sbInfo = $("#sbSyncInfo");
+    if (sbInfo) sbInfo.textContent = txt + extra;
+    const tInfo = $("#terapisSyncInfo");
+    if (tInfo) tInfo.textContent = txt + extra;
+  }
+
   function updateCloudBadge() {
     const badge = $("#cloudBadge");
     const btnSync = $("#btnSyncNow");
@@ -131,7 +304,7 @@
       badge.classList.remove("on", "warn");
       if (!cfg) {
         badge.textContent = "Offline (Lokal)";
-        badge.title = "Data tersimpan lokal di perangkat. Sinkronisasi online bersifat opsional di Pendamping > Anak & Online.";
+        badge.title = "Data tersimpan lokal di perangkat. Sinkronisasi online bersifat opsional di Pendamping > Anak & Akses Terapis.";
       } else if (!online) {
         badge.textContent = pending ? `Offline · ${pending} antre` : "Offline (AAC aktif)";
         badge.classList.add("warn");
@@ -146,19 +319,64 @@
     if (btnSync) {
       btnSync.hidden = !cfg;
       btnSync.disabled = !online;
+      btnSync.title = formatLastSync(anakAktif() ? anakAktif().id : "");
       if (!online) btnSync.textContent = "Offline";
       else if (btnSync.textContent === "Offline") btnSync.textContent = "Sinkronkan";
     }
+    refreshSyncIndicators();
   }
 
-  // B4.3: Gabung per catatan (obs, game, target, dikuasai, favorit, stats) — rekaman suara selalu lokal.
-  function mergeChildData(local, remote) {
+  // B4.3 + Tahap 4: Gabung append-only per id_peristiwa (tidak pernah saling menimpa) — rekaman suara selalu lokal.
+  function mergeChildData(local, remote, remoteEvents = []) {
     const l = Object.assign(kosong(), local || {});
     const r = Object.assign(kosong(), remote || {});
+
+    const evObs = [];
+    const evObsHarian = [];
+    const evGame = [];
+    const evKonflik = [];
+    (remoteEvents || []).forEach((ev) => {
+      if (!ev || !ev.payload) return;
+      const item = Object.assign({}, ev.payload, {
+        id_peristiwa: ev.id_peristiwa || ev.payload.id_peristiwa,
+        pencatat: ev.pencatat || ev.payload.pencatat,
+        perangkat: ev.perangkat || ev.payload.perangkat,
+        waktu: ev.waktu ? Date.parse(ev.waktu) : (ev.payload.waktu || ev.payload.t)
+      });
+      if (ev.jenis === "obs") evObs.push(item);
+      else if (ev.jenis === "observasi") evObsHarian.push(item);
+      else if (ev.jenis === "game") evGame.push(item);
+      else if (ev.jenis === "konflik_resolusi") evKonflik.push(item);
+    });
+
     const obsMap = new Map();
-    [...l.obs, ...r.obs].forEach((o) => { if (o && o.id) obsMap.set(`${o.t}|${o.id}`, o); });
+    [...l.obs, ...r.obs, ...evObs].forEach((o) => {
+      if (!o || !o.id) return;
+      const key = o.id_peristiwa || `${o.t}|${o.id}|${o.s}|${o.perangkat || ""}`;
+      if (!obsMap.has(key)) obsMap.set(key, o);
+    });
+
+    const ohMap = new Map();
+    [...(l.observasiHarian || []), ...(r.observasiHarian || []), ...evObsHarian].forEach((o) => {
+      if (!o) return;
+      const key = o.id_peristiwa || o.id || `${o.t}|${o.pesan || ""}`;
+      if (!ohMap.has(key)) ohMap.set(key, o);
+    });
+
     const gameMap = new Map();
-    [...l.game, ...r.game].forEach((g) => { if (g) gameMap.set(`${g.t}|${g.lv}|${g.tahap}`, g); });
+    [...l.game, ...r.game, ...evGame].forEach((g) => {
+      if (!g) return;
+      const key = g.id_peristiwa || `${g.t}|${g.lv}|${g.tahap}|${g.perangkat || ""}`;
+      if (!gameMap.has(key)) gameMap.set(key, g);
+    });
+
+    const konfMap = new Map();
+    [...(l.konflikResolusi || []), ...(r.konflikResolusi || []), ...evKonflik].forEach((k) => {
+      if (!k || !k.kunciKonflik) return;
+      const key = k.id_peristiwa || `${k.kunciKonflik}|${k.waktu || 0}`;
+      if (!konfMap.has(key)) konfMap.set(key, k);
+    });
+
     const favMap = new Map();
     [...l.favorit, ...r.favorit].forEach((f) => { if (f) favMap.set((f.ids || []).join("|") || f.teks, f); });
     const stats = Object.assign({}, l.stats);
@@ -169,7 +387,10 @@
     return {
       target: [...new Set([...l.target, ...r.target])].slice(0, 10),
       obs: [...obsMap.values()].sort((a, b) => a.t - b.t),
+      observasiHarian: [...ohMap.values()].sort((a, b) => a.t - b.t),
+      latihanRumah: Object.assign({}, r.latihanRumah || {}, l.latihanRumah || {}),
       game: [...gameMap.values()].sort((a, b) => a.t - b.t),
+      konflikResolusi: [...konfMap.values()].sort((a, b) => (a.waktu || 0) - (b.waktu || 0)),
       catatan: Object.assign({}, r.catatan, l.catatan),
       bukaLevel: Math.max(l.bukaLevel || 1, r.bukaLevel || 1),
       dikuasai: [...new Set([...(l.dikuasai || []), ...(r.dikuasai || [])])],
@@ -183,35 +404,60 @@
 
   async function syncAktifNow(manual = false) {
     if (!S || !S.isConfigured()) {
-      if (manual) alert("Sinkronisasi online belum diaktifkan. Buka tab Anak & Online untuk mengaktifkannya.");
+      if (manual) uiAlert("Sinkronisasi online belum diaktifkan. Buka tab Anak & Akses Terapis untuk mengaktifkannya.");
       return;
     }
     if (!S.isOnline()) {
       updateCloudBadge();
-      if (manual) alert("Sedang offline. Semua fitur lokal tetap berjalan — data akan otomatis diunggah saat online.");
+      if (manual) uiAlert("Sedang offline. Semua fitur lokal tetap berjalan — data akan otomatis diunggah saat online.");
       return;
     }
     const prof = anakAktif();
     if (!prof) return;
     const btn = $("#btnSyncNow");
-    if (btn) btn.textContent = "Menyinkronkan…";
+    const btnTab = $("#sbSyncAll");
+    const btnTrp = $("#btnTerapisSync");
+    const setBtns = (label, disabled) => {
+      if (btn) { btn.textContent = label; btn.disabled = !!disabled; }
+      if (btnTab) { btnTab.textContent = label === "Sinkronkan" ? "Sinkronkan Sekarang" : label; btnTab.disabled = !!disabled; }
+      if (btnTrp) { btnTrp.textContent = label === "Sinkronkan" ? "Sinkronkan Sekarang" : label; btnTrp.disabled = !!disabled; }
+    };
+    setBtns("Menyinkronkan…", true);
     await S.flushQueue();
     const local = getA(prof.id);
-    const pulled = await S.pullChild(prof.kode);
+    const auth = role === "terapis" && prof.terapisInvite && prof.terapisInvite.code
+      ? { inviteCode: prof.terapisInvite.code }
+      : {};
+    const pulled = await S.pullChild(prof.kode, auth);
+    if (pulled.unauthorized) {
+      if (role === "terapis") {
+        uiAlert(pulled.msg || "Akses Terapis telah dicabut oleh Wali.");
+        role = "beranda"; pinUnlocked = false; show("beranda");
+      } else if (manual) {
+        uiAlert(pulled.msg || "Akses ditolak.");
+      }
+      setBtns("Sinkronkan", false);
+      updateCloudBadge();
+      return;
+    }
     if (pulled.ok) {
-      const merged = mergeChildData(local, pulled.data);
+      const merged = mergeChildData(local, pulled.data, pulled.events || []);
       saveA(merged, prof.id, true);
-      await S.pushChild(prof, merged);
+      if (role !== "terapis") {
+        await S.pushChild(prof, merged);
+      }
+      recordLastSync(prof.id);
       if (currentView === "pend") renderPend();
-      if (btn) btn.textContent = "Tersinkron";
-      setTimeout(() => { if (btn && S.isOnline()) btn.textContent = "Sinkronkan"; }, 1800);
-    } else if (pulled.notFound) {
+      setBtns("Tersinkron", false);
+      setTimeout(() => { if (S.isOnline()) setBtns("Sinkronkan", false); }, 1800);
+    } else if (pulled.notFound && role !== "terapis") {
       await S.pushChild(prof, local);
-      if (btn) btn.textContent = "Diunggah";
-      setTimeout(() => { if (btn && S.isOnline()) btn.textContent = "Sinkronkan"; }, 1800);
+      recordLastSync(prof.id);
+      setBtns("Diunggah", false);
+      setTimeout(() => { if (S.isOnline()) setBtns("Sinkronkan", false); }, 1800);
     } else {
-      if (btn) btn.textContent = S.isOnline() ? "Sinkronkan" : "Offline";
-      if (manual) alert(pulled.msg || "Gagal menyinkronkan.");
+      setBtns(S.isOnline() ? "Sinkronkan" : "Offline", !S.isOnline());
+      if (manual) uiAlert(pulled.msg || "Gagal menyinkronkan.");
     }
     updateCloudBadge();
   }
@@ -300,21 +546,65 @@
   /* ===================== Skor target kata (B1: Hanya Recall + Tanggal Berbeda) ===================== */
   // Sesuai dokter: 2 = benar sempurna, 1 = belum sempurna ("nasi" -> "si"), 0 = belum mampu.
   // Lulus bila 3 penilaian RECALL terakhir semuanya skor 2 (100%) di minimal 2 tanggal berbeda.
-  const obsKata = (a, id) => a.obs.filter((o) => o.id === id).sort((x, y) => x.t - y.t);
+  const obsKata = (a, id) => {
+    const resMap = new Map();
+    (a.konflikResolusi || []).forEach((k) => {
+      if (k && k.kunciKonflik && k.pilihIdPeristiwa) resMap.set(k.kunciKonflik, k.pilihIdPeristiwa);
+    });
+    const list = a.obs.filter((o) => o.id === id).sort((x, y) => x.t - y.t);
+    const out = [];
+    const seenGroup = new Set();
+    for (const o of list) {
+      const gk = `${o.id}|${o.d || ymd(o.t)}|${o.step || "Recall"}`;
+      const chosenId = resMap.get(gk);
+      if (chosenId) {
+        if (o.id_peristiwa === chosenId && !seenGroup.has(gk)) {
+          seenGroup.add(gk);
+          out.push(o);
+        }
+      } else {
+        out.push(o);
+      }
+    }
+    return out;
+  };
   const obsRecallKata = (a, id) => obsKata(a, id).filter((o) => !o.step || o.step === "Recall");
+
+  function deteksiKonflikSkor(a) {
+    const sudahSelesai = new Set((a.konflikResolusi || []).map((k) => k.kunciKonflik));
+    const groups = new Map();
+    (a.obs || []).forEach((o) => {
+      if (!o || !o.id) return;
+      const gk = `${o.id}|${o.d || ymd(o.t)}|${o.step || "Recall"}`;
+      if (!groups.has(gk)) groups.set(gk, []);
+      groups.get(gk).push(o);
+    });
+    const konflik = [];
+    for (const [gk, items] of groups.entries()) {
+      if (sudahSelesai.has(gk) || items.length < 2) continue;
+      const skorUnik = new Set(items.map((x) => x.s));
+      if (skorUnik.size > 1) {
+        konflik.push({ kunci: gk, id: items[0].id, d: items[0].d || ymd(items[0].t), step: items[0].step || "Recall", items });
+      }
+    }
+    return konflik;
+  }
 
   function statKata(a, id) {
     const all = obsKata(a, id);
     const rec = obsRecallKata(a, id);
-    const last = rec.slice(-3);
+    const req = Math.max(1, Math.min(3, Number(a.aturanLulus) || 1));
+    const last = rec.slice(-req);
     const n = last.length;
     const persen = n ? Math.round(last.reduce((s, o) => s + o.s, 0) / (2 * n) * 100) : null;
-    const unikTgl = new Set(last.map((o) => o.d || ymd(o.t))).size;
+    const siapLulus = n >= req && last.every((o) => o.s === 2);
+    const kuasai = (a.dikuasai || []).includes(id);
     return {
       n,
+      req,
       persen,
-      kuasai: n >= 3 && persen === 100 && unikTgl >= 2,
-      butuhTglLain: n >= 3 && persen === 100 && unikTgl < 2,
+      siapLulus,
+      kuasai,
       total: all.length,
       totalRecall: rec.length,
       lastObs: all[all.length - 1] || null
@@ -322,16 +612,10 @@
   }
   const rataObs = (list) => list.length ? Math.round(list.reduce((s, o) => s + o.s, 0) / (2 * list.length) * 100) : null;
 
-  /* ===================== Level (B2.4: 3 sesi >=80% di minimal 2 tanggal berbeda) ===================== */
+  /* ===================== Level (Hanya dikontrol Terapis, game terpisah) ===================== */
   const sesiLevel = (a, no) => a.game.filter((g) => g.lv === no).sort((x, y) => x.t - y.t);
   const akurasi = (g) => g.total ? g.benar / g.total : 0;
-  function lulusLevel(a, no) {
-    const s = sesiLevel(a, no).slice(-3);
-    if (s.length < 3) return false;
-    const unikTgl = new Set(s.map((g) => ymd(g.t))).size;
-    return unikTgl >= 2 && s.reduce((x, g) => x + akurasi(g), 0) / 3 >= 0.8;
-  }
-  const levelTerbuka = (a, no) => no === 1 || a.bukaLevel >= no || lulusLevel(a, no - 1);
+  const levelTerbuka = (a, no) => no === 1 || (a.bukaLevel || 1) >= no;
 
   /* ===================== Beranda & menu anak ===================== */
   function renderBeranda() {
@@ -354,6 +638,8 @@
         kodeEl.hidden = true; if (salinBtn) salinBtn.hidden = true;
       }
     }
+    const usiaBanner = $("#usiaBanner");
+    if (usiaBanner) usiaBanner.hidden = !(akt && akt.bawah2Tahun);
   }
 
   // Pintasan kategori + pratinjau kartu di tombol Anak (desain Figma).
@@ -367,17 +653,9 @@
         b.className = "pintas";
         b.style.setProperty("--tc", P.figOf(k.id)[0]);
         b.innerHTML = `<span class="pi" aria-hidden="true">${esc(k.ikon)}</span><span>${esc(k.nama)}</span>`;
-        b.onclick = () => { role = "anak"; P.state.kat = k.id; show("papan"); };
+        b.onclick = () => { papanFromShortcut = true; role = "anak"; P.state.kat = k.id; show("papan"); };
         box.appendChild(b);
       });
-    }
-    const mini = $("#anakMini");
-    if (mini) {
-      const all = P.allCards();
-      mini.innerHTML = [["inti", "saya"], ["inti", "mau"], ["kegiatan", "main"]].map(([k, t]) => {
-        const c = all.find((x) => x.kat === k && x.teks === t);
-        return c ? `<span class="mini">${P.picHTML(c)}<b>${esc(c.teks)}</b></span>` : "";
-      }).join("");
     }
   }
 
@@ -509,6 +787,30 @@
           ${U.coba < 3 ? `<button type="button" class="btn btn-primary big" id="uGiliran">${U.coba ? `Coba lagi (${3 - U.coba}×)` : "Giliranmu"}</button>` : ""}
           <button type="button" class="btn big" id="uStop" hidden>Selesai rekam</button>
           ${U.coba > 0 ? `<button type="button" class="btn big" id="uLanjut">${U.i + 1 < U.list.length ? "Kata berikutnya" : "Selesai"}</button>` : ""}
+          <div class="field grow-1" style="margin:0">
+            <label for="selAturanLulus">Aturan lulus kata</label>
+            <select id="selAturanLulus">
+              <option value="1" ${(Number(a.aturanLulus) || 1) === 1 ? "selected" : ""}>1× Recall skor 2 (bawaan)</option>
+              <option value="2" ${Number(a.aturanLulus) === 2 ? "selected" : ""}>2× Recall skor 2 berturut-turut</option>
+              <option value="3" ${Number(a.aturanLulus) === 3 ? "selected" : ""}>3× Recall skor 2 berturut-turut</option>
+            </select>
+          </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selRespons">Jenis respons</label>
+            <select id="selRespons">
+              <option value="Menyebut">Menyebut</option>
+              <option value="Menunjuk">Menunjuk</option>
+            </select>
+          </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selBantuan">Bantuan (opsional)</label>
+            <select id="selBantuan">
+              <option value="Tidak ada">Tidak ada</option>
+              <option value="Contoh ucapan">Contoh ucapan</option>
+              <option value="Isyarat/petunjuk">Isyarat/petunjuk</option>
+              <option value="Bantuan fisik">Bantuan fisik</option>
+            </select>
+          </div>
         </div>
       </div>`;
     $("#uDengar").onclick = () => P.playCards([c]);
@@ -679,6 +981,30 @@
         <div class="row" style="justify-content:center;margin-top:1rem">
           <button type="button" class="btn btn-primary big" id="uUlangSemua">Latihan lagi</button>
           <button type="button" class="btn big" id="uSelesaiHome">Kembali</button>
+          <div class="field grow-1" style="margin:0">
+            <label for="selAturanLulus">Aturan lulus kata</label>
+            <select id="selAturanLulus">
+              <option value="1" ${(Number(a.aturanLulus) || 1) === 1 ? "selected" : ""}>1× Recall skor 2 (bawaan)</option>
+              <option value="2" ${Number(a.aturanLulus) === 2 ? "selected" : ""}>2× Recall skor 2 berturut-turut</option>
+              <option value="3" ${Number(a.aturanLulus) === 3 ? "selected" : ""}>3× Recall skor 2 berturut-turut</option>
+            </select>
+          </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selRespons">Jenis respons</label>
+            <select id="selRespons">
+              <option value="Menyebut">Menyebut</option>
+              <option value="Menunjuk">Menunjuk</option>
+            </select>
+          </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selBantuan">Bantuan (opsional)</label>
+            <select id="selBantuan">
+              <option value="Tidak ada">Tidak ada</option>
+              <option value="Contoh ucapan">Contoh ucapan</option>
+              <option value="Isyarat/petunjuk">Isyarat/petunjuk</option>
+              <option value="Bantuan fisik">Bantuan fisik</option>
+            </select>
+          </div>
         </div>
       </div>`;
     bicara("Hebat sekali! Latihan ucap selesai.");
@@ -720,11 +1046,11 @@
         return `<div class="lvl ${buka ? "" : "terkunci"}">
           <h3>${buka ? "⭐" : "🔒"} Level ${L.no}: ${esc(L.nama)}</h3>
           <p class="muted">${esc(L.info)}</p>
-          ${buka ? `<p class="muted">${esc(prog)}${lulusLevel(a, L.no) ? " · Lulus" : ""}</p>
+          ${buka ? `<p class="muted">${esc(prog)}</p>
             <div class="chips" data-lv="${L.no}">${["semua", ...L.kelompok].map((k) =>
               `<button class="chipk ${G.level === L.no && G.kel === k ? "on" : ""}" data-lv="${L.no}" data-k="${k}">${k === "semua" ? "Semua" : esc(B.kelompok[k].nama)}</button>`).join("")}</div>
             <div class="tahap">${TAHAP.map((t) => `<button class="btn big" data-start="${L.no}:${t.no}"><strong>Tahap ${t.no}: ${esc(t.nama)}</strong><br><small>${esc(t.info)}</small></button>`).join("")}</div>`
-          : `<p>Selesaikan Level ${L.no - 1} dulu (rata-rata 80% pada 3 sesi di minimal 2 hari berbeda), atau minta pendamping membukanya.</p>`}
+          : `<p>Level ini dibuka oleh Terapis sesuai kesiapan anak.</p>`}
         </div>`;
       }).join("")}</div>`;
     document.querySelectorAll("#gameBody .chipk").forEach((b) => b.onclick = () => {
@@ -737,7 +1063,7 @@
     });
   }
 
-  function buatSoalKhusus(lv, tahap, kel, semua, map) {
+  function buatSoalKhusus(lv, tahap, kel, semua, map, jmlPilihan) {
     const bank = (B.soalKhusus && B.soalKhusus["tahap" + tahap]) || [];
     const cocok = bank.filter((s) => s.lv === lv && (kel === "semua" || s.kel.includes(kel)));
     const hasil = [];
@@ -750,9 +1076,9 @@
       const dist = []; const seen = new Set([t.emoji]);
       for (const c of acak(pool)) {
         if (!seen.has(c.emoji)) { seen.add(c.emoji); dist.push(c); }
-        if (dist.length === 2) break;
+        if (dist.length === jmlPilihan - 1) break;
       }
-      if (dist.length === 2) {
+      if (dist.length === jmlPilihan - 1) {
         hasil.push({ t, mode: "A", prompt: s.prompt, pilih: acak([t, ...dist]), salah: 0 });
       }
     }
@@ -763,20 +1089,21 @@
     const semua = kartuLevel(lv);
     const map = new Map(semua.map((c) => [c.id, c]));
     const target = kel === "semua" ? semua : semua.filter((c) => B.meta[c.id].k === kel);
-    if (target.length < 3) return [];
+    const jmlPilihan = Math.max(2, Math.min(4, Number(P.state.settings.gameChoices) || 3));
+    const jmlSoal = Math.max(3, Math.min(15, Number(P.state.settings.gameCount) || 10));
+    if (target.length < jmlPilihan) return [];
     const dist = (t, boleh) => {
       let pool = semua.filter((c) => c.id !== t.id && boleh(c));
-      if (pool.length < 2) pool = semua.filter((c) => c.id !== t.id);
+      if (pool.length < jmlPilihan - 1) pool = semua.filter((c) => c.id !== t.id);
       const uniq = []; const seen = new Set([t.emoji]);
-      for (const c of acak(pool)) { if (!seen.has(c.emoji)) { seen.add(c.emoji); uniq.push(c); } if (uniq.length === 2) break; }
+      for (const c of acak(pool)) { if (!seen.has(c.emoji)) { seen.add(c.emoji); uniq.push(c); } if (uniq.length === jmlPilihan - 1) break; }
       return uniq;
     };
 
-    const khusus = (tahap === 2 || tahap === 3) ? buatSoalKhusus(lv, tahap, kel, semua, map) : [];
-    const sisa = Math.max(0, 8 - khusus.length);
-    // Filter agar tidak muncul soal janggal ("kata sifat" di tahap 3 atau bocor jawaban)
+    const khusus = (tahap === 2 || tahap === 3) ? buatSoalKhusus(lv, tahap, kel, semua, map, jmlPilihan) : [];
+    const sisa = Math.max(0, jmlSoal - khusus.length);
     const targetAman = target.filter((t) => !(tahap === 3 && B.meta[t.id].k === "sifat"));
-    const poolTarget = targetAman.length >= 3 ? targetAman : target;
+    const poolTarget = targetAman.length >= jmlPilihan ? targetAman : target;
     const urut = [];
     while (urut.length < sisa) urut.push(...acak(poolTarget));
     const reguler = urut.slice(0, sisa).map((t) => {
@@ -792,16 +1119,16 @@
       }
       q.pilih = acak(q.pilih); q.salah = 0;
       return q;
-    }).filter((q) => q.pilih.length === 3);
+    }).filter((q) => q.pilih.length === jmlPilihan);
 
-    return acak([...khusus, ...reguler]).slice(0, 8);
+    return acak([...khusus, ...reguler]).slice(0, jmlSoal);
   }
 
   async function mulaiGame(lv, tahap) {
     G.level = lv; G.tahap = tahap; G.i = 0; G.benar = 0; G.kunci = false;
     await cekFoto(kartuLevel(lv));
     G.soal = buatSoal(lv, tahap, G.kel);
-    if (G.soal.length < 4) { alert("Kartu di pilihan ini belum cukup. Pilih 'Semua'."); return; }
+    if (G.soal.length < 4) { uiAlert("Kartu di pilihan ini belum cukup. Pilih 'Semua'."); return; }
     renderSoal();
   }
 
@@ -850,14 +1177,17 @@
       <div class="mascot"><svg class="kiki md" aria-hidden="true"><use href="#kiki"/></svg><div class="bubble">${esc(q.prompt)}</div>
         <button class="btn" id="ulang" aria-label="Ulangi suara">Ulang</button></div>
       ${modeB ? `<div class="besar">${P.picHTML(q.t)}</div>` : ""}
-      <div class="pilihan ${modeB ? "kata" : ""}">${q.pilih.map((c, k) => modeB
+      <div class="pilihan ${modeB ? "kata" : ""}" id="gamePilihan" hidden>${q.pilih.map((c, k) => modeB
         ? `<button class="choice kata" data-k="${k}"><span class="lbl">${esc(c.teks)}</span></button>`
         : `<button class="choice" data-k="${k}" aria-label="${esc(c.teks)}"><span class="pic">${P.picHTML(c)}</span>${photoOK[c.id] ? "" : `<span class="lbl">${esc(c.teks)}</span>`}</button>`).join("")}</div>
       <div class="row end"><button class="btn" id="stopGame">Selesai</button></div>`;
     $("#ulang").onclick = () => bicaraSoal(q);
     $("#stopGame").onclick = () => { if (confirm("Berhenti dan kembali ke menu?")) { P.stopSpeech(); renderGameMenu(); } };
     document.querySelectorAll("#gameBody .choice").forEach((b) => b.onclick = () => jawab(q, q.pilih[Number(b.dataset.k)], b));
-    setTimeout(() => bicaraSoal(q), 250);
+    // Suara instruksi diputar lebih dulu sebelum foto pilihan muncul
+    const tampilkanPilihan = () => { const p = $("#gamePilihan"); if (p) p.hidden = false; };
+    const timerAman = setTimeout(tampilkanPilihan, 3500);
+    Promise.resolve(bicaraSoal(q)).finally(() => { clearTimeout(timerAman); tampilkanPilihan(); });
   }
 
   function jawab(q, c, btn) {
@@ -882,17 +1212,18 @@
 
   function selesaiGame() {
     const a = getA();
-    const hasil = { t: Date.now(), lv: G.level, tahap: G.tahap, kel: G.kel, benar: G.benar, total: G.soal.length };
-    const sebelum = levelTerbuka(a, G.level + 1);
+    const meta = buatMetaPeristiwa("game");
+    const hasil = Object.assign({ t: meta.waktu, lv: G.level, tahap: G.tahap, kel: G.kel, benar: G.benar, total: G.soal.length }, meta);
     a.game.push(hasil); saveA(a);
-    const baruBuka = !sebelum && levelTerbuka(a, G.level + 1);
+    kirimPeristiwa(anakAktif(), "game", hasil);
     const pct = Math.round(akurasi(hasil) * 100);
     $("#gameTitle").textContent = "Selesai!";
     $("#gameBody").innerHTML = `
       <div class="mascot"><svg class="kiki md" aria-hidden="true"><use href="#kiki"/></svg><div class="bubble">${pct >= 80 ? "Hebat sekali!" : "Bagus! Ayo coba lagi."}</div></div>
       <div class="hasil">
         <p><strong>${hasil.benar} dari ${hasil.total}</strong> benar pada percobaan pertama.</p>
-        ${baruBuka ? `<p class="buka">Level ${G.level + 1} terbuka!</p>` : ""}</div>
+        <p class="muted">Hasil game tersimpan terpisah dari penilaian terapi.</p>
+      </div>
       <div class="row" style="justify-content:center"><button class="btn btn-primary big" id="lagi">Main lagi</button><button class="btn big" id="menu">Menu</button></div>`;
     nadaCeria("selesai");
     bicara(pct >= 80 ? "Hebat sekali!" : "Bagus! Ayo coba lagi.");
@@ -900,41 +1231,80 @@
     $("#menu").onclick = renderGameMenu;
   }
 
-  /* ===================== Pendamping ===================== */
-  const TAB_PEND = [
-    ["skor", "Skor & Grafik"],
-    ["target", "Target & Nilai"],
-    ["rekaman", "Rekaman Latihan"],
-    ["level", "Level"],
-    ["kartu", "Kartu & Suara"],
+  /* ===================== Pendamping (Wali vs Terapis) ===================== */
+  const TAB_WALI = [
+    ["kartu", "Kartu & Cetak"],
+    ["observasi", "Observasi Harian"],
+    ["latihan", "Latihan Rumah"],
     ["studio", "Studio Rekam"],
-    ["data", "Anak & Online"]
+    ["laporan", "Laporan (Lihat)"],
+    ["data", "Anak & Akses Terapis"]
   ];
-  let tabPend = "skor", periode = "minggu", tglPilih = "", tahapSesi = "Recall", lastToast = "";
+  const TAB_TERAPIS = [
+    ["skor", "Skor & Laporan"],
+    ["target", "Target & Skor 0/1/2"],
+    ["level", "Level"],
+    ["kartu", "Cetak & Suara"]
+  ];
+  let tabPend = "kartu", periode = "minggu", tglPilih = "", tahapSesi = "Recall", lastToast = "";
 
   function renderPend() {
     if (window.STUDIO) window.STUDIO.stop();
     updateCloudBadge();
+    const tabs = role === "terapis" ? TAB_TERAPIS : TAB_WALI;
+    if (!tabs.some(([id]) => id === tabPend)) tabPend = tabs[0][0];
     const nav = $("#pendTabs");
     nav.innerHTML = "";
-    const aData = anakAktif() ? getA() : null;
-    const belumNilai = aData ? (aData.rekaman || []).filter((r) => r.skor === null).length : 0;
-    TAB_PEND.forEach(([id, nama]) => {
+    tabs.forEach(([id, nama]) => {
       const b = document.createElement("button");
+      b.type = "button";
       b.className = "tab"; b.style.setProperty("--kc", "#1d2230");
       b.setAttribute("aria-selected", String(id === tabPend));
-      b.textContent = id === "rekaman" && belumNilai ? `${nama} (${belumNilai})` : nama;
+      b.textContent = nama;
       b.onclick = () => { tabPend = id; renderPend(); };
       nav.appendChild(b);
     });
     const a = anakAktif();
-    $("#pendTitle").textContent = a ? `Pendamping · ${a.nama} (${a.kode})` : "Pendamping";
+    const labelRole = role === "terapis" ? "Terapis" : "Wali";
+    $("#pendTitle").textContent = a ? `${labelRole} · ${a.nama} (${a.kode})` : labelRole;
     const body = $("#pendBody");
+    body.innerHTML = "";
     if (!a && tabPend !== "data" && tabPend !== "studio") {
-      body.innerHTML = '<p>Belum ada identitas anak. Buka tab <strong>Anak &amp; Online</strong> untuk menambah anak atau menautkan Kode Anak.</p>';
+      body.innerHTML = '<p>Belum ada identitas anak. Buka tab <strong>Anak &amp; Akses Terapis</strong> untuk menambah anak.</p>';
       return;
     }
-    ({ skor: tabSkor, target: tabTarget, rekaman: tabRekaman, level: tabLevel, kartu: tabKartu, studio: (b) => window.STUDIO.render(b), data: tabData })[tabPend](body);
+    const mapTab = {
+      observasi: tabObservasi,
+      latihan: tabLatihanRumah,
+      laporan: tabLaporanWali,
+      skor: tabSkor,
+      target: tabTarget,
+      level: tabLevel,
+      kartu: tabKartu,
+      studio: (b) => window.STUDIO.render(b),
+      data: tabData
+    };
+    if (role === "terapis") {
+      const syncBar = document.createElement("div");
+      syncBar.className = "sync-status-bar";
+      syncBar.innerHTML = `
+        <div class="sync-status-text">
+          <strong>Sinkronisasi Data Anak</strong>
+          <small id="terapisSyncInfo" class="muted">${esc(formatLastSync(a ? a.id : ""))}</small>
+        </div>
+        <button type="button" class="btn btn-soft btn-xs" id="btnTerapisSync">Sinkronkan Sekarang</button>`;
+      body.appendChild(syncBar);
+      const tabContainer = document.createElement("div");
+      body.appendChild(tabContainer);
+      (mapTab[tabPend] || tabKartu)(tabContainer);
+      const btnTrp = $("#btnTerapisSync");
+      if (btnTrp) btnTrp.onclick = () => syncAktifNow(true);
+      refreshSyncIndicators();
+    } else {
+      (mapTab[tabPend] || tabKartu)(body);
+      refreshSyncIndicators();
+    }
+    if (window.enhanceAllSelects) window.enhanceAllSelects(body);
   }
 
   const kartuById = () => new Map(P.allCards().map((c) => [c.id, c]));
@@ -990,19 +1360,30 @@
     const catList = Object.entries(a.catatan || {}).filter(([, v]) => v).slice(-5)
       .map(([d, v]) => `<li><strong>${esc(d)}:</strong> ${esc(v)}</li>`).join("");
 
+    const obsWali = (prof.terapisInvite && prof.terapisInvite.izinObservasi) ? (a.observasiHarian || []) : null;
+    const obsWaliHtml = obsWali === null
+      ? "<p><em>Observasi harian wali tidak dibagikan (memerlukan izin wali).</em></p>"
+      : obsWali.length
+        ? `<ul>${obsWali.slice(-10).map((o) => `<li><strong>${esc(o.d)}</strong> (${esc(o.konteks)}, ${esc(o.tujuan)}, ${esc(o.cara)}, ${esc(o.dukungan)}): ${esc(o.pesan)}</li>`).join("")}</ul>`
+        : "<p>Belum ada observasi.</p>";
+
     const win = window.open("", "_blank", "width=820,height=900");
-    if (!win) { alert("Izinkan popup di browser untuk mencetak laporan terapis."); return; }
+    if (!win) { uiAlert("Izinkan popup di browser untuk mencetak laporan terapis."); return; }
     win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Terapis - ${esc(prof.nama)}</title>
       <style>body{font-family:system-ui,sans-serif;color:#1b1f2a;padding:24px;max-width:780px;margin:0 auto}h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;font-size:13px}th{background:#f3f3f3}.meta{color:#555;margin-bottom:16px}@media print{button{display:none}}</style></head><body>
       <button onclick="window.print()">Cetak / Simpan PDF</button>
       <h1>Laporan Perkembangan Komunikasi (AAC)</h1>
       <div class="meta">Anak: <strong>${esc(prof.nama)}</strong> (${esc(prof.kode)}) · Periode: <strong>${namaPeriode}</strong> · Dicetak: ${new Date().toLocaleDateString("id-ID")}</div>
+      <h3>1. Bagian Terapi</h3>
       <p><strong>Persentase penilaian periode ini:</strong> ${rataObs(obs) === null ? "–" : rataObs(obs) + "%"} (${obs.length}× pengamatan)</p>
-      <p><strong>Kata dikuasai (100% Recall):</strong> ${esc(lulus)}</p>
-      <h3>Riwayat Penilaian</h3>
+      <p><strong>Kata dikuasai (terkonfirmasi terapis):</strong> ${esc(lulus)}</p>
       ${rows ? `<table><thead><tr><th>Tanggal</th><th>Kata target</th><th>Tahap</th><th>Sumber</th><th>Skor</th></tr></thead><tbody>${rows}</tbody></table>` : "<p>Belum ada penilaian pada periode ini.</p>"}
-      ${catList ? `<h3>Catatan Pengamatan</h3><ul>${catList}</ul>` : ""}
-      <p style="font-size:12px;color:#666;margin-top:24px">Skor: 2 = benar sempurna, 1 = belum sempurna, 0 = belum mampu. Kelulusan: 3 penilaian Recall terakhir semuanya 2 di minimal 2 tanggal berbeda.</p>
+      ${catList ? `<h4>Catatan Pengamatan Terapis</h4><ul>${catList}</ul>` : ""}
+      <h3>2. Bagian Game (Terpisah dari Skor Terapi)</h3>
+      <p>Total sesi game pada periode ini: <strong>${a.game.filter((g) => g.t >= dari).length} sesi</strong>.</p>
+      <h3>3. Bagian Observasi Harian Wali</h3>
+      ${obsWaliHtml}
+      <p style="font-size:12px;color:#666;margin-top:24px">Skor: 2 = benar mandiri, 1 = dengan bantuan/belum sempurna, 0 = belum mampu. Keputusan lulus dikonfirmasi manual oleh terapis.</p>
     </body></html>`);
     win.document.close();
   }
@@ -1056,12 +1437,31 @@
       return `<tr><td>${esc(o.d || ymd(o.t))} <small class="muted">${jamMenit(o.t)}</small></td><td>${esc(c ? c.teks : o.id)}</td><td>${esc(o.step || "Recall")}</td><td>${esc(o.sumber || "manual")}</td><td><strong>${o.s}/2</strong></td></tr>`;
     }).join("");
 
+    const konflikList = deteksiKonflikSkor(a);
+    const konflikHtml = konflikList.length ? `
+      <div class="card-box" style="border-color:#e05a3a;background:#fff8f6">
+        <h3>Konflik Catatan Offline (${konflikList.length})</h3>
+        <p class="muted">Ditemukan catatan skor berbeda untuk kata dan tanggal yang sama dari sinkronisasi offline. Pilih catatan yang akan dipakai:</p>
+        ${konflikList.map((kf) => {
+          const c = map.get(kf.id);
+          return `<div class="trow" style="flex-direction:column;align-items:stretch;gap:.45rem">
+            <div><strong>${esc(c ? c.teks : kf.id)}</strong> · ${esc(kf.d)} (${esc(kf.step)})</div>
+            ${kf.items.map((it) => `
+              <div class="row between" style="background:#fff;padding:.45rem .6rem;border-radius:8px;border:1px solid #e5e7eb">
+                <span><strong>Skor ${it.s}/2</strong> · ${esc(it.pencatat || "pendamping")} · <small class="muted">${esc(it.perangkat || "lokal")} · ${jamMenit(it.waktu || it.t)}</small></span>
+                <button type="button" class="btn btn-primary btn-xs" data-pilih-konflik="${esc(kf.kunci)}" data-pilih-id="${esc(it.id_peristiwa || "")}">Pakai catatan ini</button>
+              </div>`).join("")}
+          </div>`;
+        }).join("")}
+      </div>` : "";
+
     body.innerHTML = `
       <div class="row between" style="margin-bottom:.9rem">
         <div class="seg" style="margin:0"><button class="btn ${periode === "minggu" ? "btn-primary" : ""}" data-p="minggu">Minggu ini</button>
           <button class="btn ${periode === "bulan" ? "btn-primary" : ""}" data-p="bulan">Evaluasi Bulanan</button></div>
         <button type="button" class="btn" id="btnCetakLaporan">Cetak / PDF Laporan</button>
       </div>
+      ${konflikHtml}
       <div class="kpi">
         <div><b>${rataObs(obs) === null ? "–" : rataObs(obs) + "%"}</b><span>Skor penilaian (${obs.length}×)</span></div>
         <div><b>${gAcc === null ? "–" : gAcc + "%"}</b><span>Akurasi game (${gm.length} sesi)</span></div>
@@ -1070,13 +1470,36 @@
       ${bandingHtml}
       <h3>Grafik perkembangan (8 minggu)</h3>
       ${renderTrenChartSVG(tren)}
-      <h3>Per kata (${periode === "minggu" ? "minggu ini" : "bulan ini"})</h3>${baris}
+      <h3>1. Terapi — Per kata (${periode === "minggu" ? "minggu ini" : "bulan ini"})</h3>${baris}
       <h3>Lembar riwayat penilaian terapis</h3>
       ${riwayatRows ? `<table class="tbl"><thead><tr><th>Tanggal</th><th>Kata target</th><th>Tahap</th><th>Sumber</th><th>Skor</th></tr></thead><tbody>${riwayatRows}</tbody></table>` : '<p class="muted">Belum ada catatan pengamatan.</p>'}
-      <h3>Tabel perkembangan per minggu</h3>
+      <h3>2. Game — Tabel perkembangan per minggu (terpisah)</h3>
       <table class="tbl"><thead><tr><th>Minggu</th><th>Penilaian Terapis</th><th>Game Anak</th></tr></thead><tbody>${tren.map((t) =>
-        `<tr><td>${tglPendek(t.s)}</td><td>${t.o === null ? "–" : t.o + "% (" + t.no + "×)"}</td><td>${t.g === null ? "–" : t.g + "% (" + t.ng + " sesi)"}</td></tr>`).join("")}</tbody></table>`;
+        `<tr><td>${tglPendek(t.s)}</td><td>${t.o === null ? "–" : t.o + "% (" + t.no + "×)"}</td><td>${t.g === null ? "–" : t.g + "% (" + t.ng + " sesi)"}</td></tr>`).join("")}</tbody></table>
+      <h3>3. Observasi Harian Wali</h3>
+      ${(() => {
+        const prof = anakAktif();
+        if (!prof || !prof.terapisInvite || !prof.terapisInvite.izinObservasi) {
+          return '<p class="muted">Observasi wali tidak dibagikan (memerlukan izin dari Wali).</p>';
+        }
+        const list = a.observasiHarian || [];
+        if (!list.length) return '<p class="muted">Belum ada observasi.</p>';
+        return list.slice(-5).reverse().map((o) => `<div class="trow"><div class="tinfo"><div><strong>${esc(o.pesan)}</strong> · <span class="code-pill">${esc(o.konteks)}</span> <span class="muted">${esc(o.d)}</span><div class="muted" style="font-size:.85rem">${esc(o.tujuan)} · ${esc(o.cara)} · ${esc(o.dukungan)}</div></div></div></div>`).join("");
+      })()}`;
     body.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { periode = b.dataset.p; renderPend(); });
+    body.querySelectorAll("[data-pilih-konflik]").forEach((b) => b.onclick = () => {
+      const kunciKonflik = b.dataset.pilihKonflik;
+      const pilihIdPeristiwa = b.dataset.pilihId;
+      if (!pilihIdPeristiwa) { uiAlert("Catatan lama tidak memiliki ID peristiwa unik."); return; }
+      const x = getA();
+      const meta = buatMetaPeristiwa("konflik_resolusi");
+      const resItem = Object.assign({ kunciKonflik, pilihIdPeristiwa, t: meta.waktu }, meta);
+      x.konflikResolusi = x.konflikResolusi || [];
+      x.konflikResolusi.push(resItem);
+      saveA(x);
+      kirimPeristiwa(anakAktif(), "konflik_resolusi", resItem);
+      renderPend();
+    });
     $("#btnCetakLaporan").onclick = cetakLaporanTerapis;
   }
 
@@ -1121,6 +1544,30 @@
               <option value="Recall" ${tahapSesi === "Recall" ? "selected" : ""}>3. Recall / Uji (dihitung lulus)</option>
             </select>
           </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selAturanLulus">Aturan lulus kata</label>
+            <select id="selAturanLulus">
+              <option value="1" ${(Number(a.aturanLulus) || 1) === 1 ? "selected" : ""}>1× Recall skor 2 (bawaan)</option>
+              <option value="2" ${Number(a.aturanLulus) === 2 ? "selected" : ""}>2× Recall skor 2 berturut-turut</option>
+              <option value="3" ${Number(a.aturanLulus) === 3 ? "selected" : ""}>3× Recall skor 2 berturut-turut</option>
+            </select>
+          </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selRespons">Jenis respons</label>
+            <select id="selRespons">
+              <option value="Menyebut">Menyebut</option>
+              <option value="Menunjuk">Menunjuk</option>
+            </select>
+          </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selBantuan">Bantuan (opsional)</label>
+            <select id="selBantuan">
+              <option value="Tidak ada">Tidak ada</option>
+              <option value="Contoh ucapan">Contoh ucapan</option>
+              <option value="Isyarat/petunjuk">Isyarat/petunjuk</option>
+              <option value="Bantuan fisik">Bantuan fisik</option>
+            </select>
+          </div>
         </div>
       </div>
       <div class="row"><select id="optTarget" ${a.target.length >= 10 ? "disabled" : ""}><option value="">Pilih kata target…</option>${opsi}</select>
@@ -1135,7 +1582,7 @@
         const saran = st.kuasai ? saranPenggantiKata(a, id) : [];
         return `<div class="trow ${st.kuasai ? "kuasai" : ""}" data-id="${esc(id)}">
           <div class="tinfo">${mini(c)}<div><strong>${esc(c ? c.teks : id)}</strong>
-            <div class="muted">${st.n ? `Recall: ${st.persen}% (3 terakhir) · ${st.total}× total` : "Belum ada Recall"} ${st.kuasai ? "· Lulus (100%)" : st.butuhTglLain ? "· Uji di tanggal lain untuk lulus" : ""}</div>
+            <div class="muted">${st.n ? `Recall: ${st.persen}% (${st.n}/${st.req} terakhir) · ${st.total}× total` : "Belum ada Recall"} ${st.kuasai ? "· Lulus" : st.siapLulus ? "· Siap dikonfirmasi lulus" : ""}</div>
             <div class="muted" style="font-size:.82rem">${esc(statusTgl)}</div>
             ${bar(st.persen)}
             ${saran.length ? `<div class="row" style="margin-top:.45rem"><small>Ganti dengan:</small>${saran.map((sc) => `<button type="button" class="btn btn-xs" data-swap="${esc(sc.id)}">${esc(sc.teks)}</button>`).join("")}</div>` : ""}
@@ -1145,6 +1592,7 @@
             <button class="btn btn-s1" data-s="1" aria-label="Beri Skor 1">Skor 1</button>
             <button class="btn btn-s2" data-s="2" aria-label="Beri Skor 2">Skor 2</button>
             ${sesiTgl.length ? `<button class="btn" data-undo="1" title="Batalkan penilaian terakhir pada ${esc(hari)}">Batal</button>` : ""}
+            ${st.siapLulus && !st.kuasai ? `<button class="btn btn-primary" data-konf="1">Konfirmasi Lulus</button>` : ""}
             <button class="btn ${st.kuasai ? "btn-primary" : ""}" data-del="1">${st.kuasai ? "Arsipkan" : "Hapus"}</button>
           </div>
         </div>`;
@@ -1156,6 +1604,7 @@
 
     $("#inpTglObs").onchange = (e) => { tglPilih = e.target.value || hariIni; renderPend(); };
     $("#selTahapSesi").onchange = (e) => { tahapSesi = e.target.value; };
+    $("#selAturanLulus").onchange = (e) => { const x = getA(); x.aturanLulus = Number(e.target.value) || 1; saveA(x); renderPend(); };
     $("#addTarget").onclick = () => {
       const v = $("#optTarget").value; if (!v) return;
       const x = getA(); if (x.target.length >= 10 || x.target.includes(v)) return;
@@ -1166,8 +1615,20 @@
       row.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => {
         const x = getA(); const s = Number(b.dataset.s);
         const ts = hari === hariIni ? Date.now() : new Date(hari + "T12:00:00").getTime();
-        x.obs.push({ t: ts, d: hari, step: tahapSesi, sumber: "manual", id, s });
+        const meta = buatMetaPeristiwa("obs");
+        const obsItem = Object.assign({
+          t: ts,
+          d: hari,
+          step: tahapSesi,
+          respons: $("#selRespons") ? $("#selRespons").value : "Menyebut",
+          bantuan: $("#selBantuan") ? $("#selBantuan").value : "Tidak ada",
+          sumber: "manual",
+          id,
+          s
+        }, meta);
+        x.obs.push(obsItem);
         saveA(x);
+        kirimPeristiwa(anakAktif(), "obs", obsItem);
         const c = map.get(id);
         lastToast = `Tersimpan: "${c ? c.teks : id}" — Skor ${s} (${tahapSesi}, ${hari}).`;
         renderPend();
@@ -1187,6 +1648,14 @@
         if (!x.target.includes(baru) && x.target.length < 10) x.target.push(baru);
         saveA(x); lastToast = "Kata lulus diarsipkan dan diganti kata baru."; renderPend();
       });
+      const konfBtn = row.querySelector("[data-konf]");
+      if (konfBtn) konfBtn.onclick = () => {
+        const x = getA();
+        if (!x.dikuasai.includes(id)) x.dikuasai.push(id);
+        saveA(x);
+        lastToast = "Kata dikonfirmasi lulus oleh Terapis.";
+        renderPend();
+      };
       row.querySelector("[data-del]").onclick = () => {
         const x = getA(); const kuasai = statKata(x, id).kuasai;
         if (!kuasai && !confirm("Hapus kata ini dari target aktif? Riwayat penilaian tetap tersimpan.")) return;
@@ -1214,6 +1683,30 @@
               ${[3, 4, 5, 6, 8, 10].map((d) => `<option value="${d}" ${(a.ucapDurasi || 5) === d ? "selected" : ""}>${d} detik</option>`).join("")}
             </select>
             ${list.length ? '<button type="button" class="btn btn-danger" id="btnHapusSemuaRek">Hapus semua</button>' : ""}
+          </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selAturanLulus">Aturan lulus kata</label>
+            <select id="selAturanLulus">
+              <option value="1" ${(Number(a.aturanLulus) || 1) === 1 ? "selected" : ""}>1× Recall skor 2 (bawaan)</option>
+              <option value="2" ${Number(a.aturanLulus) === 2 ? "selected" : ""}>2× Recall skor 2 berturut-turut</option>
+              <option value="3" ${Number(a.aturanLulus) === 3 ? "selected" : ""}>3× Recall skor 2 berturut-turut</option>
+            </select>
+          </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selRespons">Jenis respons</label>
+            <select id="selRespons">
+              <option value="Menyebut">Menyebut</option>
+              <option value="Menunjuk">Menunjuk</option>
+            </select>
+          </div>
+          <div class="field grow-1" style="margin:0">
+            <label for="selBantuan">Bantuan (opsional)</label>
+            <select id="selBantuan">
+              <option value="Tidak ada">Tidak ada</option>
+              <option value="Contoh ucapan">Contoh ucapan</option>
+              <option value="Isyarat/petunjuk">Isyarat/petunjuk</option>
+              <option value="Bantuan fisik">Bantuan fisik</option>
+            </select>
           </div>
         </div>
       </div>
@@ -1254,12 +1747,12 @@
     };
     body.querySelectorAll("[data-rplay]").forEach((b) => b.onclick = async () => {
       const blob = await DB.get(`rek:${idAnak}:${b.dataset.rplay}`);
-      if (!blob) { alert("Berkas rekaman tidak ditemukan di perangkat ini."); return; }
+      if (!blob) { uiAlert("Berkas rekaman tidak ditemukan di perangkat ini."); return; }
       P.playBlob(blob);
     });
     body.querySelectorAll("[data-rdl]").forEach((b) => b.onclick = async () => {
       const blob = await DB.get(`rek:${idAnak}:${b.dataset.rdl}`);
-      if (!blob) { alert("Berkas rekaman tidak ditemukan."); return; }
+      if (!blob) { uiAlert("Berkas rekaman tidak ditemukan."); return; }
       const url = URL.createObjectURL(blob);
       const aEl = document.createElement("a"); aEl.href = url; aEl.download = `latihan-${b.dataset.rdl}.webm`;
       document.body.appendChild(aEl); aEl.click(); aEl.remove();
@@ -1311,6 +1804,103 @@
     body.querySelectorAll("[data-buka]").forEach((b) => b.onclick = () => { const x = getA(); x.bukaLevel = Math.max(x.bukaLevel, Number(b.dataset.buka)); saveA(x); renderPend(); });
   }
 
+  /* ===================== Tab Khusus Wali: Observasi Harian, Latihan Rumah, Laporan ===================== */
+  function tabObservasi(body) {
+    const a = getA(), list = (a.observasiHarian || []).slice().sort((x, y) => y.t - x.t);
+    const hariIni = ymd(Date.now());
+    body.innerHTML = `
+      <div class="card-box">
+        <h3>Observasi Komunikasi Harian (Tanpa Skor)</h3>
+        <p class="muted">Catat peristiwa komunikasi nyata anak dalam aktivitas sehari-hari. Catatan ini terpisah dari skor terapi dan tidak menentukan kelulusan.</p>
+        <div class="row">
+          <div class="field grow-1"><label for="obsTgl">Tanggal</label><input id="obsTgl" type="date" value="${esc(hariIni)}"></div>
+          <div class="field grow-1"><label for="obsKonteks">Konteks</label>
+            <select id="obsKonteks"><option value="makan">Makan</option><option value="mandi">Mandi</option><option value="bermain">Bermain</option><option value="sekolah">Sekolah</option><option value="lainnya">Lainnya</option></select></div>
+        </div>
+        <div class="row">
+          <div class="field grow-1"><label for="obsTujuan">Tujuan</label>
+            <select id="obsTujuan"><option value="meminta">Meminta</option><option value="menolak">Menolak</option><option value="interaksi">Interaksi sosial</option><option value="informasi">Memberi/meminta info</option></select></div>
+          <div class="field grow-1"><label for="obsCara">Cara komunikasi</label>
+            <select id="obsCara"><option value="AAC">AAC</option><option value="gestur">Gestur</option><option value="ucapan">Ucapan</option><option value="gabungan">Gabungan</option><option value="lainnya">Lainnya</option></select></div>
+        </div>
+        <div class="row">
+          <div class="field grow-1"><label for="obsPesan">Pesan / Kata (tanpa identitas pribadi)</label><input id="obsPesan" type="text" maxlength="80" placeholder="Mis. mau minum"></div>
+          <div class="field grow-1"><label for="obsDukungan">Inisiatif / Dukungan</label>
+            <select id="obsDukungan"><option value="spontan">Spontan</option><option value="menanggapi">Menanggapi</option><option value="dibantu">Setelah dicontohkan/dibantu</option><option value="tidak diketahui">Tidak diketahui</option></select></div>
+        </div>
+        <div class="field"><label for="obsCat">Catatan singkat (opsional)</label><input id="obsCat" type="text" maxlength="160" placeholder="Mis. wali memahami dan menanggapi"></div>
+        <button type="button" class="btn btn-primary" id="btnSimpanObs">Simpan Observasi</button>
+      </div>
+      <h3>Riwayat Observasi (${list.length})</h3>
+      ${list.map((o) => `<div class="trow"><div class="tinfo"><div>
+        <strong>${esc(o.pesan || "(tanpa pesan)")}</strong> · <span class="code-pill">${esc(o.konteks)}</span> <span class="muted">${esc(o.d)}</span>
+        <div class="muted" style="font-size:.85rem">Tujuan: ${esc(o.tujuan)} · Cara: ${esc(o.cara)} · Inisiatif: ${esc(o.dukungan)}${o.catatan ? " · " + esc(o.catatan) : ""}</div>
+      </div></div></div>`).join("") || '<p class="muted">Belum ada catatan observasi harian.</p>'}`;
+
+    $("#btnSimpanObs").onclick = () => {
+      const pesan = $("#obsPesan").value.trim();
+      if (!pesan) { uiAlert("Isi pesan/kata yang dikomunikasikan anak."); return; }
+      const x = getA();
+      x.observasiHarian = x.observasiHarian || [];
+      const meta = buatMetaPeristiwa("observasi");
+      const ohItem = Object.assign({
+        id: "oh-" + Date.now().toString(36),
+        t: meta.waktu,
+        d: $("#obsTgl").value || hariIni,
+        konteks: $("#obsKonteks").value,
+        tujuan: $("#obsTujuan").value,
+        pesan,
+        cara: $("#obsCara").value,
+        dukungan: $("#obsDukungan").value,
+        catatan: $("#obsCat").value.trim()
+      }, meta);
+      x.observasiHarian.push(ohItem);
+      saveA(x);
+      kirimPeristiwa(anakAktif(), "observasi", ohItem);
+      renderPend();
+    };
+  }
+
+  function tabLatihanRumah(body) {
+    const a = getA(), map = kartuById();
+    const lr = a.latihanRumah || {};
+    const contohIds = P.allCards().filter((c) => !c.hidden && B.meta[c.id] && B.meta[c.id].lv === 1).slice(0, 12);
+    body.innerHTML = `
+      <div class="card-box">
+        <h3>Latihan Rumah Ringan (Tanpa Persentase Lulus)</h3>
+        <p class="muted">Wali dapat mendampingi anak bermain Game Level 1 dan mencatat kata yang sudah bisa atau belum di rumah.</p>
+        <button type="button" class="btn btn-primary" id="btnWaliGameL1">Buka Game Level 1</button>
+      </div>
+      <h3>Catatan Bisa / Belum (Rumah)</h3>
+      ${contohIds.map((c) => {
+        const st = lr[c.id] || "";
+        return `<div class="trow"><div class="tinfo">${mini(c)}<div><strong>${esc(c.teks)}</strong><div class="muted">${st === "bisa" ? "Sudah bisa di rumah" : st === "belum" ? "Belum bisa" : "Belum dicatat"}</div></div></div>
+          <div class="skor">
+            <button type="button" class="btn ${st === "bisa" ? "btn-primary" : ""}" data-lr="${esc(c.id)}:bisa">Sudah bisa</button>
+            <button type="button" class="btn ${st === "belum" ? "btn-primary" : ""}" data-lr="${esc(c.id)}:belum">Belum</button>
+          </div></div>`;
+      }).join("")}`;
+    $("#btnWaliGameL1").onclick = () => { show("game"); renderGameMenu(); };
+    body.querySelectorAll("[data-lr]").forEach((b) => b.onclick = () => {
+      const [id, val] = b.dataset.lr.split(":");
+      const x = getA(); x.latihanRumah = x.latihanRumah || {}; x.latihanRumah[id] = val; saveA(x); renderPend();
+    });
+  }
+
+  function tabLaporanWali(body) {
+    const a = getA(), map = kartuById();
+    const lulus = [...new Set([...(a.dikuasai || []), ...a.target.filter((id) => statKata(a, id).kuasai)])]
+      .map((id) => (map.get(id) || { teks: id }).teks);
+    body.innerHTML = `
+      <div class="card-box">
+        <h3>Ringkasan Laporan (Hanya Lihat)</h3>
+        <p class="muted">Penilaian skor 0/1/2 dan keputusan lulus dikelola oleh Terapis.</p>
+        <p><strong>Kata sudah lulus (100% Recall):</strong> ${lulus.length ? esc(lulus.join(", ")) : "Belum ada"}</p>
+        <p><strong>Total observasi harian wali:</strong> ${(a.observasiHarian || []).length} catatan</p>
+        <p><strong>Total sesi game:</strong> ${(a.game || []).length} sesi</p>
+      </div>`;
+  }
+
   function tabKartu(body) {
     const jmlRekam = Object.keys(P.media.audio || {}).length;
     body.innerHTML = `
@@ -1353,24 +1943,47 @@
           <button class="btn" data-ubah="${esc(k.id)}">Ubah</button>
           <button class="btn btn-danger" data-hapus="${esc(k.id)}">Hapus</button>
         </div></div>`).join("") || '<div class="empty"><svg class="kiki sm" aria-hidden="true"><use href="#kiki"/></svg><p class="muted">Belum ada identitas anak.</p></div>'}
-      <div class="row" style="margin-bottom:1rem">
+      <div class="row" style="margin-bottom:.75rem">
         <button class="btn btn-primary" id="tbAnak">+ Tambah anak</button>
         <button class="btn" id="tbPantau">Pantau Anak via Kode</button>
       </div>
 
+      <div class="guide-box" role="note" aria-label="Cara kerja Pantau Anak via Kode">
+        <strong>Cara Kerja Pantau Anak via Kode</strong>
+        <ol class="guide-steps">
+          <li>Salin <strong>Kode Anak</strong> (contoh: <code>AAC-4829</code>) dari daftar di atas pada perangkat utama.</li>
+          <li>Di perangkat kedua (HP Wali lain / pendamping), aktifkan Sinkronisasi Online lalu pilih <strong>Pantau via Kode</strong>.</li>
+          <li>Masukkan Kode Anak tersebut untuk menghubungkan profil dan menarik catatan perkembangan terbaru.</li>
+        </ol>
+      </div>
+
       <div class="card-box">
-        <h3>Sinkronisasi Online Multi-Perangkat (Opsional · Supabase)</h3>
-        <p class="muted">Status: <strong>${online ? "Aktif (Opt-in)" : "Nonaktif (Mode Offline Lokal)"}</strong>. Kartu buatan, foto custom, suara kartu, dan rekaman Latihan Ucap <strong>tidak disinkronkan</strong> dan tetap hanya di perangkat ini.</p>
-        <div class="field"><label for="sbUrl">Supabase Project URL</label>
-          <input id="sbUrl" type="text" value="${esc(cfg.url)}" placeholder="https://xxxx.supabase.co"></div>
-        <div class="field"><label for="sbKey">Supabase Publishable / Anon Key</label>
-          <input id="sbKey" type="text" value="${esc(cfg.anonKey)}" placeholder="sb_publishable_... atau eyJ..."></div>
-        <div class="row">
-          <button type="button" class="btn btn-primary" id="sbSave">Aktifkan &amp; Uji Koneksi</button>
-          ${online ? '<button type="button" class="btn" id="sbSyncAll">Sinkronkan Sekarang</button>' : ""}
-          ${online ? '<button type="button" class="btn btn-danger" id="sbClear">Matikan Sinkron</button>' : ""}
+        <h3>Akses Terapis (Kode Undangan Wali)</h3>
+        ${(() => {
+          const aktProf = anakAktif();
+          if (!aktProf) return '<p class="muted">Pilih atau tambah anak terlebih dahulu.</p>';
+          const inv = aktProf.terapisInvite || { code: "", active: false, izinObservasi: false };
+          return `<p class="muted">Terapis hanya dapat masuk menggunakan kode undangan aktif. Wali selalu bisa mencabut akses terapis kapan saja.</p>
+            <p>Status undangan: <strong>${inv.active && inv.code ? `Aktif (${esc(inv.code)})` : "Tidak aktif"}</strong></p>
+            <div class="field check" style="margin:.4rem 0 .6rem">
+              <label><input type="checkbox" id="chkIzinObs" ${inv.izinObservasi ? "checked" : ""}> Izinkan Terapis melihat Observasi Harian Wali</label>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn-primary" id="btnBuatInvite">${inv.active ? "Buat Kode Baru" : "Buat Kode Undangan Terapis"}</button>
+              ${inv.active && inv.code ? `<button type="button" class="btn" id="btnSalinInvite">Salin Kode (${esc(inv.code)})</button><button type="button" class="btn btn-danger" id="btnCabutInvite">Cabut Akses Terapis</button>` : ""}
+            </div>`;
+        })()}
+      </div>
+
+      <div class="card-box">
+        <h3>Sinkronisasi Online Multi-Perangkat (Opsional)</h3>
+        <p class="muted">Status: <strong>${online ? "Aktif" : "Nonaktif (Mode Offline Lokal)"}</strong>. Kartu buatan, foto custom, suara kartu, dan rekaman Latihan Ucap <strong>tidak disinkronkan</strong> dan tetap hanya di perangkat ini.</p>
+        <div class="row" style="align-items:center;flex-wrap:wrap;gap:.5rem">
+          <button type="button" class="btn ${online ? "btn-danger" : "btn-primary"}" id="sbToggle">${online ? "Matikan Sinkronisasi" : "Aktifkan Sinkronisasi Online"}</button>
+          <button type="button" class="btn ${online ? "" : "btn-soft"}" id="sbSyncAll">Sinkronkan Sekarang</button>
         </div>
-        <p id="sbMsg" class="muted" style="margin-top:.5rem"></p>
+        <p id="sbSyncInfo" class="muted sync-time-label" style="margin:.45rem 0 0">${esc(formatLastSync(aktif))}</p>
+        <p id="sbMsg" class="muted" style="margin-top:.35rem"></p>
       </div>
 
       <div class="card-box">
@@ -1387,16 +2000,46 @@
       <div class="row"><button class="btn" id="expCsv">Laporan CSV</button><button class="btn" id="expJson">Cadangan JSON</button>
         <label class="btn">Impor JSON<input id="impJson" type="file" accept="application/json" hidden></label></div>`;
 
-    $("#tbAnak").onclick = () => { afterAnak = renderPend; $("#anakNama").value = ""; $("#anakCatatan").value = ""; $("#dlgAnak").showModal(); };
+    $("#tbAnak").onclick = () => { afterAnak = renderPend; $("#anakNama").value = ""; $("#anakCatatan").value = ""; if ($("#anakBawah2")) $("#anakBawah2").checked = false; if ($("#anakUsiaInfo")) $("#anakUsiaInfo").hidden = true; if ($("#anakConsent")) $("#anakConsent").checked = false; $("#dlgAnak").showModal(); };
+    const btnBuatInv = $("#btnBuatInvite");
+    if (btnBuatInv) btnBuatInv.onclick = () => {
+      const l = daftarAnak(); const o = l.find((x) => x.id === aktifId()); if (!o) return;
+      o.terapisInvite = Object.assign({}, o.terapisInvite || {}, { code: buatKodeTerapis(), active: true, createdAt: Date.now() });
+      LS.set("anak", l); renderPend();
+    };
+    const btnSalinInv = $("#btnSalinInvite");
+    if (btnSalinInv) btnSalinInv.onclick = () => {
+      const o = anakAktif(); if (!o || !o.terapisInvite) return;
+      const code = o.terapisInvite.code;
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => showToast(`Kode undangan "${code}" disalin!`)).catch(() => uiPrompt("Salin kode undangan:", code, "Salin Kode"));
+      else uiPrompt("Salin kode undangan:", code, "Salin Kode");
+    };
+    const btnCabutInv = $("#btnCabutInvite");
+    if (btnCabutInv) btnCabutInv.onclick = async () => {
+      if (!confirm("Cabut akses Terapis untuk anak ini? Kode undangan lama tidak akan berlaku lagi.")) return;
+      const l = daftarAnak(); const o = l.find((x) => x.id === aktifId()); if (!o) return;
+      o.terapisInvite = Object.assign({}, o.terapisInvite || {}, { active: false, revokedAt: Date.now() });
+      LS.set("anak", l);
+      if (S && S.isConfigured() && S.isOnline()) {
+        await S.revokeInvite(o.kode);
+      }
+      renderPend();
+    };
+    const chkIzinObs = $("#chkIzinObs");
+    if (chkIzinObs) chkIzinObs.onchange = (e) => {
+      const l = daftarAnak(); const o = l.find((x) => x.id === aktifId()); if (!o) return;
+      o.terapisInvite = Object.assign({}, o.terapisInvite || {}, { izinObservasi: e.target.checked });
+      LS.set("anak", l);
+    };
     $("#tbPantau").onclick = () => {
-      if (S && !S.isOnline()) { alert("Mode Pantau via Kode membutuhkan koneksi internet."); return; }
+      if (S && !S.isOnline()) { uiAlert("Mode Pantau via Kode membutuhkan koneksi internet."); return; }
       $("#linkKode").value = ""; $("#linkMsg").textContent = ""; $("#dlgLink").showModal();
     };
     body.querySelectorAll("[data-akt]").forEach((b) => b.onclick = () => { LS.set("anakAktif", b.dataset.akt); renderPend(); });
     body.querySelectorAll("[data-salin]").forEach((b) => b.onclick = () => {
       const kode = b.dataset.salin;
-      if (navigator.clipboard) navigator.clipboard.writeText(kode).then(() => alert(`Kode "${kode}" disalin!`)).catch(() => prompt("Salin kode:", kode));
-      else prompt("Salin kode:", kode);
+      if (navigator.clipboard) navigator.clipboard.writeText(kode).then(() => showToast(`Kode "${kode}" disalin!`)).catch(() => uiPrompt("Salin kode:", kode, "Salin Kode"));
+      else uiPrompt("Salin kode:", kode, "Salin Kode");
     });
     body.querySelectorAll("[data-ubah]").forEach((b) => b.onclick = () => {
       const k = daftarAnak(); const o = k.find((x) => x.id === b.dataset.ubah);
@@ -1411,34 +2054,40 @@
       if (prof && S && S.isConfigured() && S.isOnline() && confirm("Hapus juga data profil ini dari server online (Supabase)?")) {
         await S.deleteChild(prof.kode);
       }
-      LS.set("anak", daftarAnak().filter((k) => k.id !== id));
+      const sisa = daftarAnak().filter((k) => k.id !== id);
+      LS.set("anak", sisa);
+      if (LS.get("anakAktif", "") === id) LS.set("anakAktif", sisa[0] ? sisa[0].id : "");
       try { localStorage.removeItem("papan:a:" + id); } catch { /* abaikan */ }
       renderPend();
     });
 
-    $("#sbSave").onclick = async () => {
+    const sbToggle = $("#sbToggle");
+    if (sbToggle) sbToggle.onclick = async () => {
       if (!S) return;
-      S.setConfig($("#sbUrl").value, $("#sbKey").value, true);
-      $("#sbMsg").textContent = "Menguji koneksi ke Supabase…";
+      if (online) {
+        if (!(await uiConfirm("Matikan sinkronisasi online di perangkat ini? Data lokal tetap aman.", "Matikan Sinkronisasi"))) return;
+        S.setConfig(cfg.url, cfg.anonKey, false);
+        updateCloudBadge();
+        renderPend();
+        return;
+      }
+      S.setConfig(cfg.url, cfg.anonKey, true);
+      $("#sbMsg").textContent = "Menghubungkan ke server sinkronisasi…";
       const r = await S.testConnection();
       $("#sbMsg").textContent = r.msg;
-      if (!r.ok) S.setConfig($("#sbUrl").value, $("#sbKey").value, false);
+      if (!r.ok) S.setConfig(cfg.url, cfg.anonKey, false);
       updateCloudBadge();
       if (r.ok && anakAktif()) await syncAktifNow(false);
+      renderPend();
     };
     const syncBtn = $("#sbSyncAll");
     if (syncBtn) syncBtn.onclick = () => syncAktifNow(true);
-    const clearBtn = $("#sbClear");
-    if (clearBtn) clearBtn.onclick = () => {
-      if (!confirm("Matikan sinkronisasi online di perangkat ini? Data lokal tetap aman.")) return;
-      S.setConfig(cfg.url, cfg.anonKey, false); updateCloudBadge(); renderPend();
-    };
 
-    $("#btnUbahPin").onclick = () => bukaDialogPin("change", () => alert("PIN Pendamping berhasil diperbarui."));
+    $("#btnUbahPin").onclick = () => bukaDialogPin("change", () => uiAlert("PIN Pendamping berhasil diperbarui.", "PIN Diperbarui"));
     $("#btnBuatRec").onclick = async () => {
       const rec = buatKodePemulihan();
       LS.set("pendRecHash", await hashStr(rec.replace("-", "")));
-      prompt("Catat Kode Pemulihan PIN ini di tempat aman (hanya ditampilkan sekali):", rec);
+      await uiPrompt("Catat Kode Pemulihan PIN ini di tempat aman (hanya ditampilkan sekali):", rec, "Kode Pemulihan PIN");
     };
 
     // B6.2: CSV lengkap dengan kolom tahap & sumber
@@ -1465,43 +2114,200 @@
         LS.set("anak", k);
         saveA(mergeChildData(getA(String(j.anak.id)), j.data), String(j.anak.id));
         LS.set("anakAktif", String(j.anak.id)); renderPend();
-      } catch { alert("Berkas cadangan tidak valid."); }
+      } catch { uiAlert("Berkas cadangan tidak valid."); }
     };
   }
 
-  /* ===================== Panduan ===================== */
+  /* ===================== Panduan & SOP ===================== */
+  let tabPanduan = "tutorial";
+  const TAB_PANDUAN = [
+    ["tutorial", "Tutorial Anak"],
+    ["wali", "SOP Wali"],
+    ["terapis", "SOP Terapis"],
+    ["teknis", "SOP Teknis"],
+    ["faq", "FAQ & Lapor"]
+  ];
+
   function renderPanduan() {
-    $("#panduanBody").innerHTML = `
-      <div class="card-box">
-        <div class="row between">
-          <div>
-            <h3 style="margin:0 0 .2rem">Panduan Interaktif</h3>
-            <p class="muted" style="margin:0">Ingin melihat ulang ringkasan cara pakai dalam tampilan slide interaktif?</p>
+    const nav = $("#panduanTabs");
+    if (nav) {
+      nav.innerHTML = "";
+      TAB_PANDUAN.forEach(([id, nama]) => {
+        const b = document.createElement("button");
+        b.className = "tab"; b.style.setProperty("--kc", "#1d2230");
+        b.setAttribute("aria-selected", String(id === tabPanduan));
+        b.textContent = nama;
+        b.onclick = () => { tabPanduan = id; renderPanduan(); };
+        nav.appendChild(b);
+      });
+    }
+    const body = $("#panduanBody");
+    if (tabPanduan === "tutorial") {
+      body.innerHTML = `
+        <div class="card-box">
+          <h3>Tutorial Visual Anak (Opsional)</h3>
+          <p class="muted">Tidak ada skor atau syarat selesai. Anak boleh langsung membuka Papan Bicara kapan saja.</p>
+          <ol>
+            <li><strong>Pilih 1 kartu</strong> di Papan Bicara.</li>
+            <li><strong>Dengarkan suara</strong> kata yang muncul.</li>
+            <li><strong>Susun pesan</strong> di kotak kalimat bagian atas lalu tekan <strong>Bicara</strong>.</li>
+            <li><strong>Hapus</strong> satu kartu atau kosongkan semua bila ingin mengganti kalimat.</li>
+          </ol>
+          <div class="row">
+            <button type="button" class="btn btn-primary" id="btnLewatiKePapan">Lewati ke Papan Bicara</button>
           </div>
-          <button type="button" class="btn btn-primary" id="btnReplayOb">Buka Panduan Interaktif</button>
+        </div>`;
+      $("#btnLewatiKePapan").onclick = () => { role = "anak"; show("papan"); };
+    } else if (tabPanduan === "wali") {
+      body.innerHTML = `
+        <div class="card-box">
+          <div class="row between">
+            <div><h3 style="margin:0 0 .2rem">Panduan Interaktif &amp; Foto</h3><p class="muted" style="margin:0">Buka ulang slide pengenalan atau panduan foto nyata.</p></div>
+            <div class="row">
+              <button type="button" class="btn" id="btnPanduanFotoSop">Panduan Foto</button>
+              <button type="button" class="btn btn-primary" id="btnReplayOb">Slide Pengenalan</button>
+            </div>
+          </div>
         </div>
-      </div>
-      <h2>Apa ini?</h2>
-      <p>Papan Komunikasi adalah media Komunikasi Augmentatif dan Alternatif (AAC) berbahasa Indonesia untuk anak dengan keterlambatan bicara atau kebutuhan khusus. Aplikasi ini <strong>bukan</strong> penerjemah suara otomatis dan tidak menggantikan layanan terapis.</p>
-      <h2>Alur Anak &amp; Pendamping</h2>
-      <ol>
-        <li><strong>Anak</strong>: Papan Bicara bersuara, Belajar &amp; Main 3 tahap, dan <strong>Latihan Ucap</strong> (merekam suara anak secara lokal untuk didengarkan pendamping).</li>
-        <li><strong>Pendamping</strong>: dilindungi PIN (hash + kunci otomatis 5 menit), memilih 5–10 target kata, menilai Skor 0/1/2 (kelulusan dari Recall di minimal 2 tanggal berbeda), meninjau Rekaman Latihan, mencetak Papan A4, dan mencetak laporan terapis.</li>
-      </ol>`;
-    const rep = $("#btnReplayOb");
-    if (rep) rep.onclick = () => bukaOnboarding(true);
+        <h3>SOP Wali — Penggunaan Komunikasi Sehari-hari</h3>
+        <ol>
+          <li>Pastikan perangkat siap, suara sesuai, dan tersedia kartu fisik bila perangkat tidak digunakan.</li>
+          <li>Contohkan penggunaan kartu sambil berbicara natural (<em>aided language modeling</em>) saat makan, mandi, atau bermain.</li>
+          <li>Beri waktu anak merespons; akui pesan dari gambar, gestur, atau ucapan, dan hormati penolakan.</li>
+          <li>Jangan memaksa latihan bila anak lelah atau tidak nyaman; papan komunikasi tetap tersedia.</li>
+          <li>Catat peristiwa komunikasi nyata di menu <strong>Wali → Observasi Harian</strong> (tanpa skor).</li>
+          <li>Untuk latihan rumah, gunakan Game Level 1; hasil game bukan kelulusan terapi.</li>
+        </ol>`;
+      $("#btnReplayOb").onclick = () => bukaOnboarding(true);
+      $("#btnPanduanFotoSop").onclick = () => $("#dlgPanduanFoto").showModal();
+    } else if (tabPanduan === "terapis") {
+      body.innerHTML = `
+        <h3>SOP Terapis — Latihan &amp; Tinjauan</h3>
+        <ol>
+          <li>Masuk menggunakan <strong>Kode Undangan</strong> aktif dari Wali anak.</li>
+          <li>Pilih 5–10 kata target individual dan jalankan siklus <strong>Ajarkan → Ulang → Recall</strong>.</li>
+          <li>Catat skor <strong>0 / 1 / 2</strong> per kata per pertemuan. Skor 2 hanya untuk respons mandiri.</li>
+          <li>Tinjau hasil Recall dan konfirmasi kelulusan secara manual; kartu lulus diarsipkan dari set aktif namun tetap ada di papan.</li>
+          <li>Pada evaluasi bulanan, tinjau skor terapi, game, dan observasi wali secara terpisah.</li>
+        </ol>`;
+    } else if (tabPanduan === "teknis") {
+      body.innerHTML = `
+        <h3>SOP Teknis — Perangkat &amp; Masalah Umum</h3>
+        <table class="tbl">
+          <thead><tr><th>Masalah</th><th>Tindakan yang Dipandu</th></tr></thead>
+          <tbody>
+            <tr><td>Suara tidak terdengar</td><td>Periksa volume perangkat, setelan TTS, atau gunakan suara rekaman.</td></tr>
+            <tr><td>Tidak ada koneksi</td><td>Gunakan papan dan latihan lokal; catatan masuk antrean dan tersinkron saat online.</td></tr>
+            <tr><td>Foto personal hilang</td><td>Foto personal hanya tersimpan lokal di perangkat wali, tidak diunggah ke server.</td></tr>
+            <tr><td>Akses / PIN bermasalah</td><td>Gunakan Kode Pemulihan PIN; Wali dapat mencabut kode undangan terapis kapan saja.</td></tr>
+          </tbody>
+        </table>`;
+    } else {
+      body.innerHTML = `
+        <h3>Pertanyaan Umum (FAQ)</h3>
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Bagaimana cara mengunci dan membuka Mode Anak?</summary>
+            <p>Di Papan Komunikasi Mode Anak, ketuk tombol <strong>Kunci Anak</strong> untuk mengunci tampilan secara permanen. Saat terkunci, aplikasi langsung membuka Papan AAC meski ditutup paksa. Untuk membuka kembali, <strong>tahan tombol ••• di pojok kanan atas selama 3 detik</strong> lalu masukkan PIN Wali.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Bagaimana cara mengatur foto kartu agar rapi 1:1?</summary>
+            <p>Masuk ke <strong>Mode Edit</strong> → ketuk kartu → pilih foto. Editor kotak 1:1 akan muncul: geser foto dan atur zoom sesuai keinginan. Saat disimpan, foto otomatis dipotong seragam berukuran 600×600 px.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Apakah aplikasi bisa dipakai tanpa internet (offline)?</summary>
+            <p>Ya. Seluruh papan AAC, suara bawaan/rekaman, foto kartu, dan latihan berjalan penuh secara offline di perangkat Anda.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Mengapa suara tidak keluar di beberapa perangkat?</summary>
+            <p>Pastikan volume media aktif dan mesin Text-to-Speech Bahasa Indonesia terpasang di setelan perangkat. Anda juga bisa merekam suara sendiri lewat tombol <strong>Tambah Suara</strong>.</p>
+          </details>
+        </div>
+        <div class="card-box" style="margin-top:1rem">
+          <h3>Lapor Masalah / Saran ke Pengembang</h3>
+          <p class="muted">Temukan kendala atau punya saran fitur? Kirimkan langsung ke tim pengembang.</p>
+          <div class="field">
+            <label for="laporJenis">Jenis Laporan</label>
+            <select id="laporJenis">
+              <option value="Masalah / Bug">Masalah / Bug</option>
+              <option value="Saran Fitur">Saran Fitur</option>
+              <option value="Pertanyaan">Pertanyaan</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="laporPesan">Pesan Anda</label>
+            <textarea id="laporPesan" rows="3" placeholder="Tuliskan kendala atau saran Anda di sini..."></textarea>
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn-primary" id="btnKirimLapor">Kirim via Email</button>
+            <button type="button" class="btn" id="btnSalinLapor">Salin Teks Laporan</button>
+          </div>
+          <small class="muted" style="display:block;margin-top:.5rem">Tombol <strong>Kirim via Email</strong> akan membuka aplikasi email perangkat Anda ke <strong>sittymaharani6@gmail.com</strong>. Jika perangkat belum memiliki aplikasi email, gunakan tombol <strong>Salin Teks Laporan</strong> lalu kirim secara manual.</small>
+        </div>`;
+      const buatTeksLapor = () => {
+        const jenis = ($("#laporJenis") && $("#laporJenis").value) || "Masalah / Bug";
+        const pesan = ($("#laporPesan") && $("#laporPesan").value.trim()) || "(belum diisi)";
+        return `[${jenis}] Papan Komunikasi AAC\n\nPesan:\n${pesan}\n\nInfo Perangkat: ${navigator.userAgent}`;
+      };
+      $("#btnKirimLapor").onclick = () => {
+        const jenis = ($("#laporJenis") && $("#laporJenis").value) || "Masalah";
+        const bodyTxt = encodeURIComponent(buatTeksLapor());
+        const subj = encodeURIComponent(`[AAC] ${jenis}`);
+        window.location.href = `mailto:sittymaharani6@gmail.com?subject=${subj}&body=${bodyTxt}`;
+      };
+      $("#btnSalinLapor").onclick = () => {
+        const txt = buatTeksLapor();
+        if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => showToast("Teks laporan disalin ke clipboard!")).catch(() => uiPrompt("Salin laporan:", txt, "Salin Laporan"));
+        else uiPrompt("Salin laporan:", txt, "Salin Laporan");
+      };
+    }
   }
 
   /* ===================== Pasang event ===================== */
   function wire() {
     document.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => show(b.dataset.nav));
-    $("#btnHome").onclick = () => show(role === "anak" ? "anak" : role === "pend" ? "pend" : "beranda");
+    $("#btnHome").onclick = () => {
+      if (papanFromShortcut) {
+        papanFromShortcut = false;
+        show("beranda");
+      } else {
+        show(role === "anak" ? "anak" : (role === "wali" || role === "terapis") ? "pend" : "beranda");
+      }
+    };
     $("#goAnak").onclick = () => butuhAnak(() => { role = "anak"; show("anak"); });
-    $("#goPend").onclick = () => mintaAksesPendamping(() => { role = "pend"; show("pend"); });
-    $("#goPanduan").onclick = () => { renderPanduan(); show("panduan"); };
-    $("#goPapan").onclick = () => { role = "anak"; show("papan"); };
+    $("#goPend").onclick = () => mintaAksesPendamping(() => { role = "wali"; tabPend = "kartu"; show("pend"); });
+    const goTerapis = $("#goTerapis");
+    if (goTerapis) goTerapis.onclick = () => {
+      $("#terapisKode").value = "";
+      $("#terapisErr").hidden = true;
+      $("#dlgTerapis").showModal();
+    };
+    const terapisForm = $("#terapisForm");
+    if (terapisForm) terapisForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = $("#terapisKode").value.trim().toUpperCase();
+      const match = daftarAnak().find((k) => k.terapisInvite && k.terapisInvite.active && k.terapisInvite.code === input);
+      if (!match) {
+        const err = $("#terapisErr");
+        err.textContent = "Kode undangan tidak valid atau sudah dicabut oleh Wali.";
+        err.hidden = false;
+        return;
+      }
+      LS.set("anakAktif", match.id);
+      $("#dlgTerapis").close();
+      role = "terapis";
+      pinUnlocked = true;
+      tabPend = "skor";
+      resetIdleTimer();
+      show("pend");
+    });
+    $("#goPanduan").onclick = () => { tabPanduan = "wali"; renderPanduan(); show("panduan"); };
+    if ($("#panduanBack")) $("#panduanBack").onclick = () => show(panduanReturnView || prevView || "beranda");
+    $("#goPapan").onclick = () => { papanFromShortcut = false; role = "anak"; show("papan"); };
     $("#goGame").onclick = () => { show("game"); renderGameMenu(); kikiBicara("#gameBody .bubble", "Halo! Aku Kiki. Ayo main tebak gambar!"); };
-    $("#goUcap").onclick = bukaLatihanUcap;
+    // Latihan Ucap dinonaktifkan pada V3 Tahap 1
+    const goUcap = $("#goUcap");
+    if (goUcap) goUcap.hidden = true;
     $("#gameBack").onclick = () => { P.stopSpeech(); show("anak"); };
     $("#ucapBack").onclick = () => { stopUcapAll(); P.stopSpeech(); show("anak"); };
     $("#btnSetujuUcap").onclick = () => { LS.set("consentUcap", true); $("#dlgConsentUcap").close(); mulaiLatihanUcap(); };
@@ -1511,14 +2317,14 @@
     const salinBeranda = $("#btnSalinKodeBeranda");
     if (salinBeranda) salinBeranda.onclick = () => {
       const a = anakAktif(); if (!a || !a.kode) return;
-      if (navigator.clipboard) navigator.clipboard.writeText(a.kode).then(() => alert(`Kode "${a.kode}" disalin!`)).catch(() => prompt("Salin kode:", a.kode));
-      else prompt("Salin kode:", a.kode);
+      if (navigator.clipboard) navigator.clipboard.writeText(a.kode).then(() => showToast(`Kode "${a.kode}" disalin!`)).catch(() => uiPrompt("Salin kode:", a.kode, "Salin Kode"));
+      else uiPrompt("Salin kode:", a.kode, "Salin Kode");
     };
 
     // B3.2: Lupa PIN memakai Kode Pemulihan (bukan soal penjumlahan)
     const lupaPin = $("#btnLupaPin");
     if (lupaPin) lupaPin.onclick = async () => {
-      const input = prompt("Masukkan Kode Pemulihan 8 karakter yang dicatat saat membuat PIN (mis. ABCD-2345):");
+      const input = await uiPrompt("Masukkan Kode Pemulihan 8 karakter yang dicatat saat membuat PIN (mis. ABCD-2345):", "", "Lupa PIN Pendamping");
       if (input === null) return;
       const clean = input.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
       const h = await hashStr(clean);
@@ -1527,20 +2333,30 @@
         $("#dlgPin").close();
         bukaDialogPin("setup", () => { pinUnlocked = true; resetIdleTimer(); if (afterPin) { const cb = afterPin; afterPin = null; cb(); } });
       } else {
-        alert("Kode pemulihan tidak cocok. Jika kode hilang, reset PIN hanya bisa dilakukan dengan menghapus data aplikasi di Pengaturan perangkat.");
+        await uiAlert("Kode pemulihan tidak cocok. Jika kode hilang, reset PIN hanya bisa dilakukan dengan menghapus data aplikasi di Pengaturan perangkat.", "Kode Tidak Cocok");
       }
     };
 
-    $("#btnAnakBaru").onclick = () => { afterAnak = renderBeranda; $("#anakNama").value = ""; $("#anakCatatan").value = ""; $("#dlgAnak").showModal(); };
+    $("#btnAnakBaru").onclick = () => { afterAnak = renderBeranda; $("#anakNama").value = ""; $("#anakCatatan").value = ""; if ($("#anakBawah2")) $("#anakBawah2").checked = false; if ($("#anakUsiaInfo")) $("#anakUsiaInfo").hidden = true; if ($("#anakConsent")) $("#anakConsent").checked = false; $("#dlgAnak").showModal(); };
+    const chkBawah2 = $("#anakBawah2");
+    if (chkBawah2) chkBawah2.onchange = (e) => { const inf = $("#anakUsiaInfo"); if (inf) inf.hidden = !e.target.checked; };
     $("#btnPantauKode").onclick = () => {
-      if (S && !S.isOnline()) { alert("Mode Pantau via Kode membutuhkan koneksi internet."); return; }
+      if (S && !S.isOnline()) { uiAlert("Mode Pantau via Kode membutuhkan koneksi internet."); return; }
       $("#linkKode").value = ""; $("#linkMsg").textContent = ""; $("#dlgLink").showModal();
     };
 
     $("#anakForm").addEventListener("submit", (e) => {
       e.preventDefault();
+      const consent = $("#anakConsent");
+      if (consent && !consent.checked) {
+        uiAlert("Persetujuan orang tua/wali wajib dicentang sebelum data anak disimpan.");
+        return;
+      }
       const n = $("#anakNama").value.trim(); if (!n) return;
-      tambahAnak(n, $("#anakCatatan").value);
+      tambahAnak(n, $("#anakCatatan").value, "", {
+        bawah2Tahun: !!($("#anakBawah2") && $("#anakBawah2").checked),
+        consentAt: Date.now()
+      });
       $("#dlgAnak").close();
       const f = afterAnak; afterAnak = null; if (f) f(); else renderBeranda();
     });
@@ -1571,7 +2387,7 @@
       $("#dlgLink").close();
       renderBeranda();
       if (currentView === "pend") renderPend();
-      alert(`Berhasil terhubung ke identitas "${res.profile.nama}" (${res.profile.kode})!`);
+      uiAlert(`Berhasil terhubung ke identitas "${res.profile.nama}" (${res.profile.kode})!`);
     });
 
     $("#pinForm").addEventListener("submit", async (e) => {
@@ -1594,7 +2410,7 @@
         LS.set("pendRecHash", await hashStr(rec.replace("-", "")));
         LS.set("pinFails", 0); LS.set("pinLockUntil", 0);
         $("#dlgPin").close();
-        prompt("PIN tersimpan! Catat Kode Pemulihan ini jika suatu saat lupa PIN:", rec);
+        await uiPrompt("PIN tersimpan! Catat Kode Pemulihan ini jika suatu saat lupa PIN:", rec, "Kode Pemulihan PIN");
         if (afterPin) { const cb = afterPin; afterPin = null; cb(); }
       } else {
         const h = await hashStr(p1);
@@ -1619,6 +2435,53 @@
     const i1 = $("#btnInstall"), i2 = $("#btnInstall2");
     new MutationObserver(() => { i2.hidden = i1.hidden; }).observe(i1, { attributes: true, attributeFilter: ["hidden"] });
     i2.onclick = () => i1.click();
+
+    const btnPinClose = $("#btnPinClose");
+    if (btnPinClose) btnPinClose.onclick = () => { $("#dlgPin").close(); };
+
+    const btnChildLock = $("#btnChildLock");
+    if (btnChildLock) btnChildLock.onclick = async () => {
+      await migrateLegacyPin();
+      if (!hasPin()) {
+        bukaDialogPin("setup", () => {
+          setChildLocked(true);
+          role = "anak";
+          show("papan");
+        });
+      } else {
+        setChildLocked(true);
+        role = "anak";
+        show("papan");
+      }
+    };
+
+    const btnChildUnlock = $("#btnChildUnlock");
+    if (btnChildUnlock) {
+      let holdTimer = null;
+      const cancelHold = () => {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        btnChildUnlock.classList.remove("holding");
+      };
+      btnChildUnlock.addEventListener("pointerdown", (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        cancelHold();
+        btnChildUnlock.classList.add("holding");
+        holdTimer = setTimeout(() => {
+          holdTimer = null;
+          btnChildUnlock.classList.remove("holding");
+          bukaDialogPin("verify", () => {
+            setChildLocked(false);
+            pinUnlocked = true;
+            resetIdleTimer();
+            role = "wali";
+            show("papan");
+          });
+        }, 3000);
+      });
+      ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => {
+        btnChildUnlock.addEventListener(ev, cancelHold);
+      });
+    }
   }
 
   /* ===================== Onboarding Interaktif 4 Slide ===================== */
@@ -1673,6 +2536,13 @@
       if (S.isOnline() && S.isConfigured()) S.flushQueue();
     }
     updateCloudBadge();
+    if (isChildLocked()) {
+      $("#splash").hidden = true;
+      setChildLocked(true);
+      role = "anak";
+      show("papan");
+      return;
+    }
     const splash = $("#splash");
     const start = $("#splashStart"), dots = $("#splashDots");
     $("#splashHero").hidden = false;
@@ -1692,5 +2562,275 @@
       setTimeout(tutup, 1500);
     }
   }
+  /* ---------- Tutorial Interaktif (Spotlight Walkthrough Per Halaman) ---------- */
+  const TUT_KEY_PREFIX = "pecs_tut_done_";
+  const TUT_PAGES = {
+    beranda: [
+      {
+        sel: ".hero-banner",
+        title: "Profil Anak Aktif",
+        desc: "Pilih profil anak yang sedang berlatih, tambah profil baru, atau pantau perkembangan anak dari perangkat lain menggunakan kode."
+      },
+      {
+        sel: "#goAnak",
+        title: "Mode Anak (Tanpa PIN)",
+        desc: "Ketuk kartu ini agar anak dapat langsung berkomunikasi dengan kartu gambar dan suara, serta bermain latihan kosakata."
+      },
+      {
+        sel: "#goPend",
+        title: "Mode Wali (PIN 4 Angka)",
+        desc: "Khusus orang tua atau wali untuk menambah kartu foto pribadi, mencatat observasi harian, mengatur latihan rumah, dan mengundang terapis."
+      },
+      {
+        sel: "#goTerapis",
+        title: "Mode Terapis",
+        desc: "Masuk menggunakan kode undangan dari Wali untuk menentukan target 5–10 kata, memberi skor 0/1/2, dan menyusun laporan."
+      },
+      {
+        sel: "#goPanduan",
+        title: "Panduan & SOP",
+        desc: "Buka halaman ini kapan saja untuk membaca panduan penggunaan bagi anak, wali, dan terapis, atau ketuk ? Tur di bilah atas untuk memutar ulang tur."
+      }
+    ],
+    anak: [
+      {
+        sel: "#goPapan",
+        title: "Papan Bicara",
+        desc: "Ketuk kartu ini untuk membuka papan komunikasi gambar dan menyusun kalimat bersuara."
+      },
+      {
+        sel: "#goGame",
+        title: "Belajar & Main",
+        desc: "Latihan 3 tahap bersama Kiki untuk mengenal kata, fungsi benda, dan kelompok kosakata."
+      },
+      {
+        sel: "#btnTurMenuAnak",
+        title: "Putar Ulang Tur",
+        desc: "Ketuk tombol ? Tur kapan saja jika ingin melihat panduan Menu Anak ini lagi."
+      }
+    ],
+    papan: [
+      {
+        sel: ".strip",
+        title: "Strip Kalimat & Bicara",
+        desc: "Kartu yang diketuk tersusun di sini. Tekan tombol Bicara untuk membacakan seluruh kalimat atau simpan ke Favorit."
+      },
+      {
+        sel: "#tabs",
+        title: "Kategori Kosakata",
+        desc: "Pindah kategori kartu gambar di sini (Kata Inti, Makanan, Minuman, Perasaan, dan lainnya)."
+      },
+      {
+        sel: "#grid",
+        title: "Papan Kartu Gambar",
+        desc: "Ketuk kartu untuk menambahkan kata ke strip kalimat dan langsung mendengar suaranya."
+      },
+      {
+        sel: "#btnEdit",
+        title: "Mode Edit Kartu",
+        desc: "Aktifkan Mode Edit untuk menambah kartu baru, mengganti foto nyata 1:1, atau merekam suara sendiri."
+      },
+      {
+        sel: "#btnPrint",
+        title: "Studio Cetak Kartu",
+        desc: "Cetak papan fisik A4/A5 atau simpan ke PDF lokal dengan pilihan foto bawaan maupun foto custom Papan AAC."
+      },
+      {
+        sel: "#btnChildLock",
+        title: "Kunci Mode Anak",
+        desc: "Kunci layar agar anak fokus berkomunikasi tanpa keluar halaman. Tahan tombol kunci 3 detik dan masukkan PIN Wali untuk membuka kembali."
+      }
+    ],
+    wali: [
+      {
+        sel: "#pendTabs",
+        title: "Menu Tab Mode Wali",
+        desc: "Pindah antar tab Wali: Kartu & Papan, Observasi Harian, Latihan Rumah, Ringkasan Laporan, Studio Foto, dan Anak & Akses Terapis."
+      },
+      {
+        sel: "#pendBody",
+        title: "Area Kerja Wali",
+        desc: "Kelola kartu personal anak, catat observasi harian, buat kode undangan terapis, dan atur sinkronisasi online dari sini."
+      },
+      {
+        sel: "#btnTurPend",
+        title: "Putar Ulang Tur",
+        desc: "Ketuk tombol ? Tur kapan saja untuk mengulang panduan halaman Mode Wali ini."
+      }
+    ],
+    terapis: [
+      {
+        sel: "#pendTabs",
+        title: "Menu Tab Mode Terapis",
+        desc: "Akses tab Skor & Laporan, Target & Skor 0/1/2, Level, serta Cetak & Suara untuk sesi terapi."
+      },
+      {
+        sel: "#btnTerapisSync",
+        title: "Sinkronisasi Data Anak",
+        desc: "Tekan Sinkronkan Sekarang untuk mengirim catatan offline dan menarik pembaruan terbaru dari perangkat Wali."
+      },
+      {
+        sel: "#pendBody",
+        title: "Evaluasi & Laporan Terapis",
+        desc: "Pilih 5–10 kata target, beri skor 0/1/2 tiap pertemuan, pantau grafik perkembangan, dan ekspor laporan."
+      }
+    ]
+  };
+
+  let tutPage = "beranda";
+  let tutActiveSteps = [];
+  let tutIndex = 0;
+  let tutAutoTimer = null;
+
+  function tutStorageKey(page) {
+    return TUT_KEY_PREFIX + page;
+  }
+
+  function isTutDone(page) {
+    return localStorage.getItem(tutStorageKey(page)) === "1";
+  }
+
+  function markTutDone(page) {
+    localStorage.setItem(tutStorageKey(page), "1");
+    if (page === "beranda") localStorage.setItem("pecs_tutorial_done", "1");
+  }
+
+  function isElementVisible(el) {
+    if (!el || el.hidden) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+
+  function hideTutorialOverlayOnly() {
+    if (tutAutoTimer) { clearTimeout(tutAutoTimer); tutAutoTimer = null; }
+    const ov = $("#tutorialOverlay");
+    if (ov) ov.hidden = true;
+  }
+
+  function updateTutorialPos() {
+    const ov = $("#tutorialOverlay");
+    if (!ov || ov.hidden) return;
+    const step = tutActiveSteps[tutIndex];
+    if (!step) return;
+    const target = $(step.sel);
+    if (!target || !isElementVisible(target)) return;
+
+    const rect = target.getBoundingClientRect();
+    const pad = 6;
+    const spot = $("#tutorialSpotlight");
+    const topPos = Math.max(4, rect.top - pad);
+    const leftPos = Math.max(4, rect.left - pad);
+    const maxH = Math.min(rect.height + pad * 2, window.innerHeight - topPos - 8);
+    spot.style.top = topPos + "px";
+    spot.style.left = leftPos + "px";
+    spot.style.width = Math.min(rect.width + pad * 2, window.innerWidth - leftPos - 8) + "px";
+    spot.style.height = Math.max(36, maxH) + "px";
+
+    const card = $("#tutorialCard");
+    const cardW = Math.min(340, window.innerWidth - 32);
+    const cardH = card.offsetHeight || 190;
+    let top = rect.bottom + 14;
+    if (top + cardH > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - cardH - 14);
+    }
+    if (top + cardH > window.innerHeight - 12) {
+      top = Math.max(12, window.innerHeight - cardH - 16);
+    }
+    const left = Math.min(Math.max(16, rect.left), window.innerWidth - cardW - 16);
+    card.style.top = top + "px";
+    card.style.left = left + "px";
+  }
+
+  function positionTutorialStep() {
+    const ov = $("#tutorialOverlay");
+    if (!ov || ov.hidden) return;
+    const step = tutActiveSteps[tutIndex];
+    if (!step) { closeTutorial(); return; }
+    const target = $(step.sel);
+    if (!target) { closeTutorial(); return; }
+
+    target.scrollIntoView({ block: "center", behavior: "instant" });
+    $("#tutStepBadge").textContent = `Langkah ${tutIndex + 1} dari ${tutActiveSteps.length}`;
+    $("#tutTitle").textContent = step.title;
+    $("#tutDesc").textContent = step.desc;
+    $("#tutPrev").disabled = tutIndex === 0;
+    $("#tutNext").textContent = tutIndex === tutActiveSteps.length - 1 ? "Selesai" : "Lanjut";
+    updateTutorialPos();
+  }
+
+  function closeTutorial() {
+    const ov = $("#tutorialOverlay");
+    if (ov) ov.hidden = true;
+    markTutDone(tutPage);
+  }
+
+  function startTutorial(page, force = false) {
+    const targetPage = page || (currentView === "pend" ? (role === "terapis" ? "terapis" : "wali") : currentView);
+    if (!TUT_PAGES[targetPage]) return;
+    if (!force && isTutDone(targetPage)) return;
+    const ov = $("#tutorialOverlay");
+    if (!ov) return;
+    const splash = $("#splash");
+    if (!force && splash && !splash.hidden) return;
+    if (!force && isChildLocked()) return;
+
+    const steps = TUT_PAGES[targetPage].filter((s) => isElementVisible($(s.sel)));
+    if (!steps.length) return;
+
+    tutPage = targetPage;
+    tutActiveSteps = steps;
+    tutIndex = 0;
+    ov.hidden = false;
+    setTimeout(positionTutorialStep, 80);
+  }
+
+  function scheduleAutoTutorial(viewName) {
+    if (tutAutoTimer) { clearTimeout(tutAutoTimer); tutAutoTimer = null; }
+    let pageKey = "";
+    if (viewName === "beranda") pageKey = "beranda";
+    else if (viewName === "anak") pageKey = "anak";
+    else if (viewName === "papan") pageKey = "papan";
+    else if (viewName === "pend") pageKey = role === "terapis" ? "terapis" : "wali";
+    if (!pageKey || isTutDone(pageKey)) return;
+    tutAutoTimer = setTimeout(() => {
+      tutAutoTimer = null;
+      if (currentView !== viewName) return;
+      startTutorial(pageKey, false);
+    }, 450);
+  }
+
+  if ($("#btnTurBeranda")) {
+    $("#btnTurBeranda").addEventListener("click", () => startTutorial("beranda", true));
+  }
+  if ($("#btnTurMenuAnak")) {
+    $("#btnTurMenuAnak").addEventListener("click", () => startTutorial("anak", true));
+  }
+  if ($("#btnTurPapan")) {
+    $("#btnTurPapan").addEventListener("click", () => startTutorial("papan", true));
+  }
+  if ($("#btnTurPend")) {
+    $("#btnTurPend").addEventListener("click", () => startTutorial(role === "terapis" ? "terapis" : "wali", true));
+  }
+  if ($("#tutSkip")) $("#tutSkip").addEventListener("click", closeTutorial);
+  if ($("#tutPrev")) {
+    $("#tutPrev").addEventListener("click", () => {
+      if (tutIndex > 0) { tutIndex--; positionTutorialStep(); }
+    });
+  }
+  if ($("#tutNext")) {
+    $("#tutNext").addEventListener("click", () => {
+      if (tutIndex < tutActiveSteps.length - 1) {
+        tutIndex++;
+        positionTutorialStep();
+      } else {
+        closeTutorial();
+      }
+    });
+  }
+  window.addEventListener("resize", updateTutorialPos);
+  window.addEventListener("scroll", updateTutorialPos, { passive: true, capture: true });
+
   mulai();
 })();

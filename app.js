@@ -6,6 +6,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
   ));
+  const appAlert = (msg, title = "Informasi") => (window.UI_MODAL && window.UI_MODAL.alert ? window.UI_MODAL.alert(msg, title) : Promise.resolve(window.alert(msg)));
   const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -51,7 +52,7 @@
   /* ===================== State ===================== */
   const state = {
     settings: Object.assign(
-      { size: "sedang", rate: 0.85, speakOnTap: true, voiceURI: "", gaya: "ceria" },
+      { size: "sedang", rate: 0.85, volume: 1.0, gameChoices: 3, gameCount: 10, speakOnTap: true, voiceURI: "", gaya: "ceria" },
       LS.get("settings", {})
     ),
     custom: LS.get("custom", []),   // kartu buatan pengguna
@@ -75,9 +76,10 @@
 
   // Warna desain Figma per kategori: tab (pastel), tepi kartu (sedang), urutan tab.
   const FIG = {
-    inti: ["#c9b8ff", "#8a77d4"], kebutuhan: ["#ffb98a", "#cb794a"], perasaan: ["#ffa9c6", "#ce6489"],
+    inti: ["#c9b8ff", "#8a77d4"], frasa: ["#8ce3d7", "#2b8a7e"], kebutuhan: ["#ffb98a", "#cb794a"], perasaan: ["#ffa9c6", "#ce6489"],
     kegiatan: ["#93c7ff", "#518bc8"], makanan: ["#a8dc85", "#6aa04f"], orang: ["#79d7cc", "#429a92"],
-    tempat: ["#e3c08e", "#a9844e"], sekolah: ["#ffdd66", "#b59733"], sehat: ["#ff9e99", "#cd605b"],
+    tempat: ["#e3c08e", "#a9844e"], kendaraan: ["#89d9e8", "#0e7490"], pakaian: ["#e0c3fc", "#9333ea"],
+    tubuh: ["#ffb3c6", "#be123c"], sekolah: ["#ffdd66", "#b59733"], sehat: ["#ff9e99", "#cd605b"],
     tidur: ["#aab4f5", "#7079c7"], mandi: ["#8cdcf5", "#4c9bb6"], alatmakan: ["#7fd3a4", "#479a6f"],
     hewan: ["#ffc069", "#be8235"], sifat: ["#d8c4f5", "#9a78c9"]
   };
@@ -171,7 +173,7 @@
         u.lang = "id-ID";
         u.rate = g.rate;
         u.pitch = g.pitch;
-        u.volume = 1.0;
+        u.volume = Number(state.settings.volume) || 1.0;
         if (v) u.voice = v;
         if (i === chunks.length - 1) { u.onend = fin; u.onerror = fin; }
         speechSynthesis.speak(u);
@@ -186,7 +188,7 @@
       try {
         for (const c of pecahKalimat(text)) {
           const g = gayaSuara(c);
-          await n.speak({ text: c, lang: "id-ID", rate: g.rate, pitch: g.pitch, volume: 1.0, queueStrategy: 1 });
+          await n.speak({ text: c, lang: "id-ID", rate: g.rate, pitch: g.pitch, volume: Number(state.settings.volume) || 1.0, queueStrategy: 1 });
         }
         return;
       } catch (e) {
@@ -199,6 +201,7 @@
   function playUrl(url) {
     return new Promise((res) => {
       const a = new Audio(url);
+      a.volume = Math.max(0.1, Math.min(1, Number(state.settings.volume) || 1.0));
       currentAudio = a;
       const done = () => { if (currentAudio === a) currentAudio = null; res(); };
       a.onended = done; a.onerror = done;
@@ -210,6 +213,7 @@
     return new Promise((res) => {
       const url = URL.createObjectURL(blob);
       const a = new Audio(url);
+      a.volume = Math.max(0.1, Math.min(1, Number(state.settings.volume) || 1.0));
       currentAudio = a;
       const done = () => { URL.revokeObjectURL(url); if (currentAudio === a) currentAudio = null; res(); };
       a.onended = done; a.onerror = done;
@@ -258,7 +262,8 @@
   /* ===================== Render ===================== */
   const LEVEL_KATS = {
     "1": ["orang", "makanan", "alatmakan", "mandi", "tidur", "sekolah"],
-    "2": ["hewan", "sifat", "perasaan", "tempat", "makanan"]
+    "2": ["hewan", "makanan", "tempat"],
+    "3": ["perasaan", "sifat"]
   };
 
   function visibleKats() {
@@ -273,8 +278,17 @@
     $("#tabHome").onclick = () => $("#btnHome").click();
     nav.setAttribute("role", "tablist");
     const kats = visibleKats();
-    if (!kats.some((k) => k.id === state.kat) && kats.length) state.kat = kats[0].id;
-    kats.forEach((k) => {
+    const seenKat = new Set();
+    const uniqueKats = kats.filter((k) => {
+      const idKey = String(k.id || "").trim().toLowerCase();
+      const nameKey = String(k.nama || "").trim().toLowerCase();
+      if (seenKat.has(idKey) || seenKat.has(nameKey)) return false;
+      seenKat.add(idKey);
+      seenKat.add(nameKey);
+      return true;
+    });
+    if (!uniqueKats.some((k) => k.id === state.kat) && uniqueKats.length) state.kat = uniqueKats[0].id;
+    uniqueKats.forEach((k) => {
       const b = document.createElement("button");
       b.className = "tab";
       b.setAttribute("role", "tab");
@@ -285,6 +299,13 @@
       b.onclick = () => { state.kat = k.id; renderTabs(); renderGrid(); };
       nav.appendChild(b);
     });
+    const favBtn = document.createElement("button");
+    favBtn.type = "button";
+    favBtn.id = "btnFav";
+    favBtn.className = "tab tab-fav";
+    favBtn.innerHTML = '<span class="tico" aria-hidden="true">⭐</span><span class="tn">Favorit</span>';
+    favBtn.onclick = openFavDialog;
+    nav.appendChild(favBtn);
     const papan = $("#viewPapan");
     if (papan) {
       papan.style.setProperty("--tc", figOf(state.kat)[0]);
@@ -292,29 +313,28 @@
     }
   }
 
-  // Urutan: foto dari Mode Edit > foto nyata di assets/Foto/ > file foto/<id>.jpg > emoji sementara.
+  // Urutan: foto dari Mode Edit > foto nyata di assets/Foto/ > file foto/<id>.jpg. Tanpa fallback emoji.
   function cardPhotoSrc(c) {
     if (D.fotoAssets && D.fotoAssets[c.id]) return encodeURI(D.fotoAssets[c.id]);
     if (c.builtin && window.BELAJAR && window.BELAJAR.meta[c.id]) return `foto/${c.id}.jpg`;
     return "";
   }
+  const hasPhoto = (c) => !!(media.foto[c.id] || cardPhotoSrc(c));
   function picHTML(c) {
     if (media.foto[c.id]) return `<img src="${media.foto[c.id]}" alt="${esc(c.teks)}">`;
-    const emo = esc(c.emoji || "🔲");
     const src = cardPhotoSrc(c);
     if (src) {
-      return `<img class="berkas" src="${esc(src)}" alt="${esc(c.teks)}" data-emoji="${emo}">`;
+      return `<img class="berkas" src="${esc(src)}" alt="${esc(c.teks)}">`;
     }
-    return `<span class="emoji" aria-hidden="true">${emo}</span>`;
+    return `<span class="no-foto" aria-hidden="true"></span>`;
   }
-  // Jika berkas foto tidak ada, ganti dengan emoji pengganti.
+  // Jika berkas foto gagal dimuat, jangan ganti dengan emoji.
   document.addEventListener("error", (e) => {
     const t = e.target;
     if (t && t.tagName === "IMG" && t.classList.contains("berkas")) {
       const sp = document.createElement("span");
-      sp.className = "emoji";
+      sp.className = "no-foto";
       sp.setAttribute("aria-hidden", "true");
-      sp.textContent = t.dataset.emoji || "🔲";
       t.replaceWith(sp);
     }
   }, true);
@@ -336,7 +356,7 @@
     const g = $("#grid");
     g.innerHTML = "";
     $("#editBanner").hidden = !state.edit;
-    const list = allCards().filter((c) => c.kat === state.kat && (state.edit || !c.hidden));
+    const list = allCards().filter((c) => c.kat === state.kat && (state.edit || (!c.hidden && hasPhoto(c))));
     list.forEach((c) => g.appendChild(cardEl(c)));
     renderCore();
     if (!state.edit) addContoh(g);
@@ -351,18 +371,26 @@
   }
 
   // Baris kata inti yang selalu tampak di atas kartu.
+  const FK_CORE = {
+    saya: "#eab308", kamu: "#eab308",
+    mau: "#16a34a", suka: "#16a34a", bantu: "#16a34a", buka: "#16a34a", ambil: "#16a34a",
+    tidak: "#e05a3a", ya: "#e05a3a", tolong: "#e05a3a", sudah: "#e05a3a", selesai: "#e05a3a", lagi: "#e05a3a", sakit: "#e05a3a",
+    ke: "#0284c7", di: "#0284c7", ini: "#0284c7", itu: "#0284c7"
+  };
+
   function renderCore() {
     const row = $("#coreRow");
     if (!row) return;
     row.innerHTML = "";
     row.hidden = state.edit;
     if (state.edit) return;
-    ["saya", "kamu", "mau", "tidak mau", "suka", "tolong", "lagi", "selesai", "ya", "tidak"].forEach((t) => {
-      const c = allCards().find((x) => x.kat === "inti" && x.teks === t && !x.hidden);
+    ["saya", "kamu", "mau", "tidak", "ya", "tolong", "ke", "sudah", "lagi", "sakit"].forEach((t) => {
+      const c = allCards().find((x) => x.kat === "inti" && x.teks === t && !x.hidden && hasPhoto(x));
       if (!c) return;
       const b = document.createElement("button");
       b.type = "button";
       b.className = "core";
+      if (FK_CORE[c.teks]) b.style.borderColor = FK_CORE[c.teks];
       b.setAttribute("aria-label", c.teks);
       b.innerHTML = `<span class="pic">${picHTML(c)}</span><span class="label">${esc(c.teks)}</span>`;
       b.onclick = () => tapCard(c);
@@ -373,7 +401,7 @@
   function addContoh(g) {
     const kata = CONTOH[state.kat];
     if (!kata) return;
-    const all = allCards().filter((c) => !c.hidden);
+    const all = allCards().filter((c) => !c.hidden && hasPhoto(c));
     const cards = kata.map((t) => all.find((c) => c.kat === state.kat && c.teks === t) || all.find((c) => c.kat === "inti" && c.teks === t)).filter(Boolean);
     if (cards.length < 2) return;
     const b = document.createElement("button");
@@ -444,7 +472,7 @@
     const favs = [...childHooks.getFavs()];
     const key = ids.join("|");
     if (favs.some((f) => (f.ids || []).join("|") === key)) {
-      alert(`Kalimat "${teks}" sudah ada di Favorit.`);
+      appAlert(`Kalimat "${teks}" sudah ada di Favorit.`);
       return;
     }
     favs.unshift({ id: "fv-" + Date.now().toString(36), ids, teks, t: Date.now() });
@@ -522,13 +550,13 @@
       if (same) return;
     }
     if (!navigator.mediaDevices || !window.MediaRecorder) {
-      alert("Perekaman suara tidak didukung di peramban ini. Gunakan tombol Unggah audio.");
+      appAlert("Perekaman suara tidak didukung di peramban ini. Gunakan tombol Unggah audio.");
       return;
     }
     try {
       vmStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      alert("Izin mikrofon ditolak atau tidak tersedia. Pastikan izin mikrofon aktif (HTTPS/APK).");
+      appAlert("Izin mikrofon ditolak atau tidak tersedia. Pastikan izin mikrofon aktif (HTTPS/APK).");
       return;
     }
     const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]
@@ -552,7 +580,7 @@
           renderVoiceList();
           playBlob(blob);
         } catch (e) {
-          alert("Gagal menyimpan rekaman suara.");
+          appAlert("Gagal menyimpan rekaman suara.");
         }
       } else {
         renderVoiceList();
@@ -643,6 +671,58 @@
 
   const fTeks = $("#fTeks"), fUcap = $("#fUcap"), fEmoji = $("#fEmoji"), fKat = $("#fKat");
   const fFoto = $("#fFoto"), fFotoPrev = $("#fFotoPrev");
+  const fotoCropWrap = $("#fotoCropWrap"), fCropCanvas = $("#fCropCanvas"), fCropZoom = $("#fCropZoom");
+  let cropState = { img: null, zoom: 1, offX: 0, offY: 0, dragging: false, lastX: 0, lastY: 0 };
+
+  function drawCropCanvas() {
+    if (!fCropCanvas || !cropState.img) return;
+    const ctx = fCropCanvas.getContext("2d");
+    const size = fCropCanvas.width;
+    const img = cropState.img;
+    const baseScale = Math.max(size / img.width, size / img.height);
+    const scale = baseScale * cropState.zoom;
+    const w = img.width * scale;
+    const h = img.height * scale;
+    const maxOffX = Math.max(0, (w - size) / 2);
+    const maxOffY = Math.max(0, (h - size) / 2);
+    cropState.offX = Math.max(-maxOffX, Math.min(maxOffX, cropState.offX));
+    cropState.offY = Math.max(-maxOffY, Math.min(maxOffY, cropState.offY));
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, size, size);
+    const x = (size - w) / 2 + cropState.offX;
+    const y = (size - h) / 2 + cropState.offY;
+    ctx.drawImage(img, x, y, w, h);
+  }
+
+  function exportCroppedBlob(outSize = 600) {
+    return new Promise((res, rej) => {
+      if (!cropState.img || !fCropCanvas) return res(null);
+      const img = cropState.img;
+      const previewSize = fCropCanvas.width || 300;
+      const ratio = outSize / previewSize;
+      const c = document.createElement("canvas");
+      c.width = outSize;
+      c.height = outSize;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, outSize, outSize);
+      const baseScale = Math.max(outSize / img.width, outSize / img.height);
+      const scale = baseScale * cropState.zoom;
+      const w = img.width * scale;
+      const h = img.height * scale;
+      const x = (outSize - w) / 2 + cropState.offX * ratio;
+      const y = (outSize - h) / 2 + cropState.offY * ratio;
+      ctx.drawImage(img, x, y, w, h);
+      c.toBlob((b) => (b ? res(b) : rej(new Error("Gagal memproses foto crop"))), "image/jpeg", 0.86);
+    });
+  }
+
+  function resetCropEditor() {
+    cropState = { img: null, zoom: 1, offX: 0, offY: 0, dragging: false, lastX: 0, lastY: 0 };
+    if (fCropZoom) fCropZoom.value = "1";
+    if (fotoCropWrap) fotoCropWrap.hidden = true;
+  }
 
   function hasAudio() {
     return !!(editing && (editing.audioBlob || (media.audio[editing.id] && !editing.audioDel)));
@@ -694,6 +774,7 @@
     const del = $("#cDelete");
     del.hidden = !c;
     del.textContent = c && c.builtin ? (editing.hidden ? "Tampilkan kembali" : "Sembunyikan kartu") : "Hapus kartu";
+    resetCropEditor();
     updateFotoUI();
     updateAudioUI();
     $("#dlgCard").showModal();
@@ -758,6 +839,17 @@
     ev.preventDefault();
     const teks = fTeks.value.trim();
     if (!teks) { fTeks.focus(); return; }
+    if (cropState.img && editing) {
+      try {
+        const cropped = await exportCroppedBlob(600);
+        if (cropped) {
+          if (editing.prevURL) URL.revokeObjectURL(editing.prevURL);
+          editing.fotoBlob = cropped;
+          editing.fotoDel = false;
+          editing.prevURL = URL.createObjectURL(cropped);
+        }
+      } catch (e) { console.warn(e); }
+    }
     const data = { teks, ucap: fUcap.value.trim(), emoji: fEmoji.value.trim(), kat: fKat.value };
     const id = editing.id;
     if (editing.isNew) {
@@ -771,7 +863,7 @@
       if (i >= 0) { state.custom[i] = { ...state.custom[i], ...data }; LS.set("custom", state.custom); }
     }
     try { await persistMedia(); }
-    catch (e) { console.warn(e); alert("Foto/rekaman gagal disimpan (penyimpanan peramban mungkin dinonaktifkan)."); }
+    catch (e) { console.warn(e); appAlert("Foto/rekaman gagal disimpan (penyimpanan peramban mungkin dinonaktifkan)."); }
     state.kat = data.kat;
     $("#dlgCard").close();
     renderTabs(); renderGrid(); renderStrip();
@@ -863,46 +955,380 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  /* ===================== Cetak Papan Komunikasi Interaktif (Template A4 + Edit Gambar/Teks) ===================== */
+  /* ===================== Cetak AAC Book & Papan Komunikasi (Studio Editor Halaman Penuh) ===================== */
   let printSelected = new Set();
   let printCatFilter = "semua";
   let printOverrides = {}; // id -> { teks?, imgUrl? }
   let printEditId = null;
+  let printHooks = { open: null, close: null };
 
-  function printCols() {
-    const sel = $("#printTpl");
-    return sel ? Number(sel.value) || 6 : 6;
+  const PRINT_CFG_DEFAULT = {
+    preset: "aac_book",
+    paper: "a4",
+    orientation: "landscape",
+    grid: "3x4",
+    labelSize: "sedang",
+    textSize: "sedang",
+    marginBind: "0",
+    photoSource: "custom",
+    inkSaver: false
+  };
+
+  function printCardFrameColor(c) {
+    const f = figOf(c.kat);
+    return (f && f[1]) || (katOf(c.kat) && katOf(c.kat).warna) || "#1d6fb8";
   }
-  function printFrameColor() {
-    const sel = $("#printFrame");
-    return sel ? sel.value : "#0ca6d8";
+
+  function printCfgKey() {
+    const anak = state.anakAktif || "default";
+    return "aac_print_cfg_" + anak;
   }
-  function printCardHTML(c) {
+
+  function loadPrintCfg() {
+    try {
+      const raw = localStorage.getItem(printCfgKey());
+      return Object.assign({}, PRINT_CFG_DEFAULT, raw ? JSON.parse(raw) : {});
+    } catch {
+      return Object.assign({}, PRINT_CFG_DEFAULT);
+    }
+  }
+
+  function savePrintCfg(cfg) {
+    try { localStorage.setItem(printCfgKey(), JSON.stringify(cfg)); } catch {}
+  }
+
+  function readPrintCfgFromUI() {
+    return {
+      preset: ($("#printPreset") && $("#printPreset").value) || "aac_book",
+      paper: ($("#printPaper") && $("#printPaper").value) || "a4",
+      orientation: ($("#printOrient") && $("#printOrient").value) || "landscape",
+      grid: ($("#printGrid") && $("#printGrid").value) || "3x4",
+      labelSize: ($("#printLabelSize") && $("#printLabelSize").value) || "sedang",
+      textSize: ($("#printTextSize") && $("#printTextSize").value) || "sedang",
+      marginBind: ($("#printMarginBind") && $("#printMarginBind").value) || "0",
+      photoSource: ($("#printPhotoSource") && $("#printPhotoSource").value) || "custom",
+      inkSaver: !!($("#printInkSaver") && $("#printInkSaver").checked)
+    };
+  }
+
+  function syncCustomSelect(sel) {
+    if (!sel) return;
+    const wrap = sel.closest(".pt-dd");
+    if (!wrap) return;
+    const btn = wrap.querySelector(".pt-dd-btn");
+    const menu = wrap.querySelector(".pt-dd-menu");
+    if (!btn || !menu) return;
+    const buildOpts = () => {
+      menu.innerHTML = "";
+      Array.from(sel.options).forEach((opt) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "pt-dd-opt";
+        item.setAttribute("role", "option");
+        item.dataset.val = opt.value;
+        item.textContent = opt.textContent;
+        item.onclick = (e) => {
+          e.stopPropagation();
+          sel.value = opt.value;
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+          menu.hidden = true;
+          wrap.classList.remove("open");
+          btn.setAttribute("aria-expanded", "false");
+          syncCustomSelect(sel);
+        };
+        menu.appendChild(item);
+      });
+    };
+    if (menu.children.length !== sel.options.length) buildOpts();
+    const opt = sel.options[sel.selectedIndex] || sel.options[0];
+    btn.textContent = opt ? opt.textContent : "";
+    wrap.querySelectorAll(".pt-dd-opt").forEach((o) => {
+      o.classList.toggle("on", o.dataset.val === sel.value);
+    });
+  }
+
+  function syncPrintDropdowns() {
+    document.querySelectorAll(".pt-dd select").forEach(syncCustomSelect);
+  }
+
+  let ddGlobalBound = false;
+  function enhanceAllSelects(root = document) {
+    if (!ddGlobalBound) {
+      ddGlobalBound = true;
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".pt-dd")) {
+          document.querySelectorAll(".pt-dd").forEach((wrap) => {
+            wrap.classList.remove("open");
+            const m = wrap.querySelector(".pt-dd-menu");
+            const b = wrap.querySelector(".pt-dd-btn");
+            if (m) m.hidden = true;
+            if (b) b.setAttribute("aria-expanded", "false");
+          });
+        }
+      });
+    }
+    (root || document).querySelectorAll("select").forEach((sel) => {
+      if (sel.closest(".pt-dd")) {
+        syncCustomSelect(sel);
+        return;
+      }
+      const wrap = document.createElement("div");
+      wrap.className = "pt-dd";
+      sel.parentNode.insertBefore(wrap, sel);
+      sel.classList.add("pt-dd-native");
+      sel.tabIndex = -1;
+      wrap.appendChild(sel);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pt-dd-btn";
+      btn.setAttribute("aria-haspopup", "listbox");
+      btn.setAttribute("aria-expanded", "false");
+      wrap.appendChild(btn);
+
+      const menu = document.createElement("div");
+      menu.className = "pt-dd-menu";
+      menu.setAttribute("role", "listbox");
+      menu.hidden = true;
+      wrap.appendChild(menu);
+
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const wasOpen = !menu.hidden;
+        document.querySelectorAll(".pt-dd").forEach((other) => {
+          other.classList.remove("open");
+          const m = other.querySelector(".pt-dd-menu");
+          const b = other.querySelector(".pt-dd-btn");
+          if (m) m.hidden = true;
+          if (b) b.setAttribute("aria-expanded", "false");
+        });
+        if (!wasOpen) {
+          syncCustomSelect(sel);
+          menu.hidden = false;
+          wrap.classList.add("open");
+          btn.setAttribute("aria-expanded", "true");
+        }
+      };
+
+      sel.addEventListener("change", () => syncCustomSelect(sel));
+      syncCustomSelect(sel);
+    });
+  }
+  window.enhanceAllSelects = enhanceAllSelects;
+
+  function initPrintCustomDropdowns() {
+    enhanceAllSelects(document);
+  }
+
+  function writePrintCfgToUI(cfg) {
+    if ($("#printPreset")) $("#printPreset").value = cfg.preset;
+    if ($("#printPaper")) $("#printPaper").value = cfg.paper;
+    if ($("#printOrient")) $("#printOrient").value = cfg.orientation;
+    if ($("#printGrid")) $("#printGrid").value = cfg.grid;
+    if ($("#printLabelSize")) $("#printLabelSize").value = cfg.labelSize;
+    if ($("#printTextSize")) $("#printTextSize").value = cfg.textSize || "sedang";
+    if ($("#printMarginBind")) $("#printMarginBind").value = cfg.marginBind;
+    if ($("#printPhotoSource")) $("#printPhotoSource").value = cfg.photoSource || "custom";
+    if ($("#printInkSaver")) $("#printInkSaver").checked = !!cfg.inkSaver;
+    syncPrintDropdowns();
+  }
+
+  function parseGrid(gridStr) {
+    const parts = String(gridStr || "3x4").split("x").map(Number);
+    const rows = parts[0] || 3;
+    const cols = parts[1] || 4;
+    return { rows, cols, perPage: rows * cols };
+  }
+
+  function currentPrintPhotoSource() {
+    return ($("#printPhotoSource") && $("#printPhotoSource").value) || "custom";
+  }
+
+  function resolveCardImgSrc(c, photoSource) {
+    const srcMode = photoSource || currentPrintPhotoSource();
     const ov = printOverrides[c.id] || {};
-    const pic = ov.imgUrl ? `<img src="${ov.imgUrl}" alt="${esc(ov.teks || c.teks)}">` : picHTML(c);
-    const label = ov.teks !== undefined ? ov.teks : c.teks;
-    return `${pic}<span class="pb-lbl">${esc(label)}</span>`;
+    if (ov.imgUrl) return ov.imgUrl;
+    if (srcMode === "bawaan") {
+      return cardPhotoSrc(c) || media.foto[c.id] || "";
+    }
+    if (media.foto[c.id]) return media.foto[c.id];
+    return cardPhotoSrc(c) || "";
+  }
+
+  function isCardPrintable(c, photoSource) {
+    return !!resolveCardImgSrc(c, photoSource);
+  }
+
+  function isPersonalPhoto(c, photoSource) {
+    const srcMode = photoSource || currentPrintPhotoSource();
+    const ov = printOverrides[c.id] || {};
+    if (ov.imgUrl) return true;
+    if (srcMode === "bawaan") return !cardPhotoSrc(c) && !!media.foto[c.id];
+    return !!media.foto[c.id];
+  }
+
+  function printCardLabel(c) {
+    const ov = printOverrides[c.id] || {};
+    return ov.teks !== undefined ? ov.teks : c.teks;
   }
 
   function applyPrintPreset(preset) {
     const visible = allCards().filter((c) => !c.hidden);
-    if (preset === "custom") return;
     printSelected.clear();
-    if (preset === "komunikasi") {
-      const prioritas = [
-        "inti-ya", "inti-tidak", "inti-tolong", "inti-berhenti", "inti-mau", "inti-tidak-mau", "inti-suka", "inti-tidak-suka",
-        "perasaan-senang", "perasaan-sedih", "perasaan-marah", "perasaan-bingung", "perasaan-takut", "perasaan-bosan", "kebutuhan-mengantuk", "perasaan-lelah",
-        "perasaan-sayang", "kebutuhan-haus", "kebutuhan-lapar", "kebutuhan-sakit", "kegiatan-mandi", "kebutuhan-ke-toilet", "kegiatan-pakai-baju", "kebutuhan-butuh-bantuan",
-        "kegiatan-menyanyi", "kegiatan-nonton", "kebutuhan-mau-main", "kegiatan-jalan", "kebutuhan-mau-pulang", "makanan-nasi", "makanan-air-putih", "makanan-susu"
-      ];
-      prioritas.forEach((id) => { if (visible.some((c) => c.id === id)) printSelected.add(id); });
-    } else if (preset === "level1") {
-      visible.filter((c) => window.BELAJAR && window.BELAJAR.meta[c.id] && window.BELAJAR.meta[c.id].lv === 1)
-        .slice(0, 30).forEach((c) => printSelected.add(c.id));
-    } else if (preset === "level2") {
-      visible.filter((c) => window.BELAJAR && window.BELAJAR.meta[c.id] && window.BELAJAR.meta[c.id].lv === 2)
-        .slice(0, 30).forEach((c) => printSelected.add(c.id));
+    if (preset === "papan_inti") {
+      visible.filter((c) => c.kat === "inti" || c.core).forEach((c) => printSelected.add(c.id));
+      if (!printSelected.size) visible.slice(0, 12).forEach((c) => printSelected.add(c.id));
+    } else if (preset === "kartu") {
+      visible.slice(0, 24).forEach((c) => printSelected.add(c.id));
+    } else {
+      // aac_book: kata inti + folder aktif yang punya foto nyata
+      visible.forEach((c) => {
+        if (isCardPrintable(c)) printSelected.add(c.id);
+      });
     }
+  }
+
+  function buildPrintPages() {
+    const cfg = readPrintCfgFromUI();
+    const { rows, cols, perPage } = parseGrid(cfg.grid);
+    const visible = allCards().filter((c) => !c.hidden);
+    const chosen = visible.filter((c) => printSelected.has(c.id));
+
+    const blocked = chosen.filter((c) => !isCardPrintable(c, cfg.photoSource));
+    const printable = chosen.filter((c) => isCardPrintable(c, cfg.photoSource));
+    const hasPersonal = printable.some((c) => isPersonalPhoto(c, cfg.photoSource));
+
+    const toItem = (c) => ({
+      id: c.id,
+      label: printCardLabel(c),
+      imgSrc: resolveCardImgSrc(c, cfg.photoSource),
+      personal: isPersonalPhoto(c, cfg.photoSource),
+      frameColor: printCardFrameColor(c)
+    });
+
+    const pages = [];
+    if (cfg.preset === "aac_book") {
+      const intiCards = printable.filter((c) => c.kat === "inti" || c.core);
+      const coreStrip = intiCards.slice(0, 6).map(toItem);
+      const homeCards = (intiCards.length ? intiCards : printable).slice(0, perPage).map(toItem);
+      pages.push({
+        pageNum: 1,
+        tabLabel: "Beranda",
+        title: "Kata Inti",
+        homeRef: "Hal 1",
+        frameColor: "#1d6fb8",
+        rows,
+        cols,
+        cards: homeCards
+      });
+
+      let pNum = 2;
+      D.kategori.forEach((k) => {
+        if (k.id === "inti") return;
+        const kCards = printable.filter((c) => c.kat === k.id).map(toItem);
+        if (!kCards.length) return;
+        const kColor = (figOf(k.id) && figOf(k.id)[1]) || k.warna || "#1d6fb8";
+        for (let i = 0; i < kCards.length; i += perPage) {
+          pages.push({
+            pageNum: pNum,
+            tabLabel: `Tab ${pNum - 1} · ${k.nama}`,
+            title: "",
+            homeRef: "Beranda · Hal 1",
+            frameColor: kColor,
+            coreStrip: coreStrip.length ? coreStrip : null,
+            rows,
+            cols,
+            cards: kCards.slice(i, i + perPage)
+          });
+          pNum++;
+        }
+      });
+    } else if (cfg.preset === "papan_inti") {
+      pages.push({
+        pageNum: 1,
+        tabLabel: "Papan Inti",
+        title: "",
+        homeRef: "Hal 1",
+        frameColor: "#1d6fb8",
+        rows,
+        cols,
+        cards: printable.slice(0, perPage).map(toItem)
+      });
+    } else {
+      const list = printable.map(toItem);
+      for (let i = 0; i < list.length; i += perPage) {
+        const pNum = Math.floor(i / perPage) + 1;
+        pages.push({
+          pageNum: pNum,
+          tabLabel: `Kartu · Hal ${pNum}`,
+          title: "Gunting garis putus",
+          homeRef: "",
+          frameColor: "#1d6fb8",
+          rows,
+          cols,
+          cards: list.slice(i, i + perPage)
+        });
+      }
+    }
+
+    return { cfg, pages, blocked, printable, hasPersonal };
+  }
+
+  let pceCropState = { img: null, zoom: 1, offX: 0, offY: 0, dragging: false, lastX: 0, lastY: 0 };
+
+  function drawPceCropCanvas() {
+    const canvas = $("#pceCropCanvas");
+    if (!canvas || !pceCropState.img) return;
+    const ctx = canvas.getContext("2d");
+    const size = canvas.width;
+    const img = pceCropState.img;
+    const baseScale = Math.max(size / img.width, size / img.height);
+    const scale = baseScale * pceCropState.zoom;
+    const w = img.width * scale;
+    const h = img.height * scale;
+    const maxOffX = Math.max(0, (w - size) / 2);
+    const maxOffY = Math.max(0, (h - size) / 2);
+    pceCropState.offX = Math.max(-maxOffX, Math.min(maxOffX, pceCropState.offX));
+    pceCropState.offY = Math.max(-maxOffY, Math.min(maxOffY, pceCropState.offY));
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, size, size);
+    const x = (size - w) / 2 + pceCropState.offX;
+    const y = (size - h) / 2 + pceCropState.offY;
+    ctx.drawImage(img, x, y, w, h);
+  }
+
+  function exportPceCroppedBlob(outSize = 600) {
+    return new Promise((res, rej) => {
+      const canvas = $("#pceCropCanvas");
+      if (!pceCropState.img || !canvas) return res(null);
+      const img = pceCropState.img;
+      const previewSize = canvas.width || 300;
+      const ratio = outSize / previewSize;
+      const c = document.createElement("canvas");
+      c.width = outSize;
+      c.height = outSize;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, outSize, outSize);
+      const baseScale = Math.max(outSize / img.width, outSize / img.height);
+      const scale = baseScale * pceCropState.zoom;
+      const w = img.width * scale;
+      const h = img.height * scale;
+      const x = (outSize - w) / 2 + pceCropState.offX * ratio;
+      const y = (outSize - h) / 2 + pceCropState.offY * ratio;
+      ctx.drawImage(img, x, y, w, h);
+      c.toBlob((b) => (b ? res(b) : rej(new Error("Gagal memproses foto crop"))), "image/jpeg", 0.86);
+    });
+  }
+
+  function resetPceCropEditor() {
+    pceCropState = { img: null, zoom: 1, offX: 0, offY: 0, dragging: false, lastX: 0, lastY: 0 };
+    if ($("#pceCropZoom")) $("#pceCropZoom").value = "1";
+    if ($("#pceCropWrap")) $("#pceCropWrap").hidden = true;
+    if ($("#pceImg")) $("#pceImg").value = "";
+    if ($("#pceImgName")) $("#pceImgName").textContent = "";
   }
 
   function openPrintCellEditor(id) {
@@ -911,52 +1337,108 @@
     printEditId = id;
     const ov = printOverrides[id] || {};
     $("#pceText").value = ov.teks !== undefined ? ov.teks : c.teks;
-    $("#pceImg").value = "";
+    resetPceCropEditor();
     $("#printCellEditor").hidden = false;
     $("#pceText").focus();
     updatePrintUI();
   }
 
+  function renderPrintPageHTML(page, cfg, interactive) {
+    const ink = !!cfg.inkSaver;
+    const textSize = cfg.textSize || cfg.labelSize || "sedang";
+    const headColor = ink ? "#333333" : (page.frameColor || "#1d6fb8");
+    const stripHtml = page.coreStrip && page.coreStrip.length
+      ? `<div class="print-core-strip">${page.coreStrip.map((sc) => `
+          <div class="print-core-mini" style="--card-frame:${ink ? "#666666" : (sc.frameColor || "#94a3b8")}">
+            <img src="${sc.imgSrc}" alt="${esc(sc.label)}">
+            <span>${esc(sc.label)}</span>
+          </div>`).join("")}</div>`
+      : "";
+
+    const cardsHtml = page.cards.map((c) => {
+      const cardBorder = ink ? "#333333" : (c.frameColor || "#1d6fb8");
+      const cls = `pb-cell pic-${cfg.labelSize} ${cfg.preset === "kartu" ? "print-cut" : ""} ${interactive && printEditId === c.id ? "editing" : ""}`;
+      if (interactive) {
+        return `<button type="button" class="${cls}" style="--card-frame:${cardBorder}" data-edit-cell="${esc(c.id)}" title="Ketuk untuk edit teks atau foto">
+          <img src="${c.imgSrc}" alt="${esc(c.label)}">
+          <span class="pb-lbl lbl-${textSize}">${esc(c.label)}</span>
+        </button>`;
+      }
+      return `<div class="${cls}" style="--card-frame:${cardBorder}">
+        <img src="${c.imgSrc}" alt="${esc(c.label)}">
+        <span class="pb-lbl lbl-${textSize}">${esc(c.label)}</span>
+      </div>`;
+    }).join("");
+
+    return `<section class="print-page-sheet paper-${cfg.paper}-${cfg.orientation} ${ink ? "print-ink-saver" : ""}" style="--board-bg:${headColor};padding-left:calc(16px + ${Number(cfg.marginBind)}mm)">
+      <div class="print-page-head">
+        <span class="print-tab"><i class="print-tab-dot" aria-hidden="true"></i>${esc(page.tabLabel)}</span>
+        ${page.title ? `<span class="print-page-title">${esc(page.title)}</span>` : '<span class="print-page-spacer"></span>'}
+        ${page.homeRef ? `<span class="print-home-ref">${esc(page.homeRef)}</span>` : ""}
+      </div>
+      ${stripHtml}
+      <div class="print-page-grid" style="grid-template-columns:repeat(${page.cols}, minmax(0, 1fr))">
+        ${cardsHtml}
+      </div>
+    </section>`;
+  }
+
   function updatePrintUI() {
     const visible = allCards().filter((c) => !c.hidden);
-    const selectedCards = visible.filter((c) => printSelected.has(c.id));
-    const cols = printCols();
-    const frame = printFrameColor();
-    $("#printCount").textContent = `${selectedCards.length} kartu di papan`;
-    $("#doPrint").disabled = !selectedCards.length;
+    const { cfg, pages, blocked, printable, hasPersonal } = buildPrintPages();
+    savePrintCfg(cfg);
+
+    $("#printCount").textContent = `${printable.length} kartu siap cetak`;
+    $("#doPrint").disabled = !pages.length || !printable.length;
+    if ($("#doExportPdf")) $("#doExportPdf").disabled = !pages.length || !printable.length;
+
+    const warnEl = $("#printWarnings");
+    const warns = [];
+    if (blocked.length) {
+      warns.push(`<strong>${blocked.length} kartu tanpa foto nyata diblokir</strong> (tidak dicetak sebagai kartu kosong atau cadangan emoji).`);
+    }
+    if (hasPersonal) {
+      warns.push(`<strong>Perhatian Privasi:</strong> Terdapat foto personal wali. Simpan PDF/cetakan hanya untuk penggunaan lokal dan <strong>jangan dibagikan</strong>.`);
+    }
+    if (warnEl) {
+      warnEl.hidden = !warns.length;
+      warnEl.innerHTML = warns.map((w) => `<div>${w}</div>`).join("");
+    }
+
+    if ($("#printSummary")) {
+      $("#printSummary").textContent = `${cfg.paper.toUpperCase()} ${cfg.orientation} · ${pages.length} halaman · ${printable.length} kartu`;
+    }
 
     const list = printCatFilter === "semua" ? visible : visible.filter((c) => c.kat === printCatFilter);
-    $("#printCards").innerHTML = list.map((c) => `
-      <label class="pcheck ${printSelected.has(c.id) ? "on" : ""}">
+    $("#printCards").innerHTML = list.map((c) => {
+      const ok = isCardPrintable(c);
+      return `<label class="pcheck ${printSelected.has(c.id) ? "on" : ""} ${ok ? "" : "no-photo"}">
         <input type="checkbox" value="${esc(c.id)}" ${printSelected.has(c.id) ? "checked" : ""}>
         <span class="mini">${picHTML(c)}</span>
-        <span>${esc(c.teks)}</span>
-      </label>`).join("");
+        <span>${esc(c.teks)}${ok ? "" : " (belum ada foto)"}</span>
+      </label>`;
+    }).join("");
     $("#printCards").querySelectorAll("input").forEach((inp) => inp.onchange = () => {
       if (inp.checked) printSelected.add(inp.value);
       else printSelected.delete(inp.value);
-      $("#printPreset").value = "custom";
       updatePrintUI();
     });
 
     const prev = $("#printPreview");
-    prev.style.setProperty("--board-bg", frame);
-    prev.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-    prev.innerHTML = selectedCards.length
-      ? selectedCards.map((c) => `
-          <button type="button" class="pb-cell ${printEditId === c.id ? "editing" : ""}" data-edit-cell="${esc(c.id)}" title="Ketuk untuk edit teks atau gambar">
-            ${printCardHTML(c)}
-          </button>`).join("")
-      : '<p class="muted" style="grid-column:1/-1;background:#fff;padding:1rem;border-radius:10px;text-align:center">Belum ada kartu di papan. Pilih template atau centang kartu di atas.</p>';
+    prev.innerHTML = pages.length && printable.length
+      ? pages.map((p) => renderPrintPageHTML(p, cfg, true)).join("")
+      : '<p class="muted" style="background:#fff;padding:1rem;border-radius:10px;text-align:center">Belum ada kartu berfoto nyata yang dipilih.</p>';
     prev.querySelectorAll("[data-edit-cell]").forEach((b) => {
       b.onclick = () => openPrintCellEditor(b.dataset.editCell);
     });
   }
 
   function openPrintDialog() {
+    initPrintCustomDropdowns();
+    const cfg = loadPrintCfg();
+    writePrintCfgToUI(cfg);
     if (!printSelected.size) {
-      $("#printPreset").value = "komunikasi";
-      applyPrintPreset("komunikasi");
+      applyPrintPreset(cfg.preset);
     }
     printEditId = null;
     $("#printCellEditor").hidden = true;
@@ -970,21 +1452,77 @@
       updatePrintUI();
     });
     updatePrintUI();
-    $("#dlgPrint").showModal();
+    if (printHooks.open) {
+      printHooks.open();
+    } else {
+      const vp = $("#viewPrint");
+      if (vp) vp.hidden = false;
+    }
   }
 
-  function doPrint() {
-    const cards = allCards().filter((c) => printSelected.has(c.id) && !c.hidden);
-    if (!cards.length) return;
-    const cols = printCols();
-    const frame = printFrameColor();
+  function closePrintView() {
+    printEditId = null;
+    resetPceCropEditor();
+    if ($("#printCellEditor")) $("#printCellEditor").hidden = true;
+    if (printHooks.close) {
+      printHooks.close();
+    } else {
+      const vp = $("#viewPrint");
+      if (vp) vp.hidden = true;
+    }
+  }
+
+  async function waitForPrintImages(container) {
+    const imgs = Array.from(container.querySelectorAll("img"));
+    if (!imgs.length) return;
+    await Promise.all(imgs.map((img) => new Promise((resolve) => {
+      const done = () => resolve();
+      const timer = setTimeout(done, 4000);
+      const finish = () => { clearTimeout(timer); done(); };
+      const decodeNow = () => {
+        if (typeof img.decode === "function") img.decode().then(finish, finish);
+        else finish();
+      };
+      if (img.complete && img.naturalWidth > 0) {
+        decodeNow();
+      } else {
+        img.addEventListener("load", decodeNow, { once: true });
+        img.addEventListener("error", finish, { once: true });
+      }
+    })));
+  }
+
+  async function doPrint() {
+    const { cfg, pages, printable } = buildPrintPages();
+    if (!pages.length || !printable.length) return;
     const area = $("#printArea");
-    area.dataset.cols = String(cols);
-    area.style.setProperty("--board-bg", frame);
-    area.innerHTML = cards.map((c) => `<div class="pcard-board">${printCardHTML(c)}</div>`).join("");
-    $("#dlgPrint").close();
+    area.innerHTML = pages.map((p) => renderPrintPageHTML(p, cfg, false)).join("");
     document.body.classList.add("printing");
-    setTimeout(() => window.print(), 120);
+    await waitForPrintImages(area);
+    setTimeout(() => window.print(), 80);
+  }
+
+  async function doExportPdf() {
+    const { cfg, pages, printable } = buildPrintPages();
+    if (!pages.length || !printable.length) return;
+    const btn = $("#doExportPdf");
+    const oldText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Menyiapkan PDF…";
+    try {
+      const pdfCfg = Object.assign({}, cfg, {
+        inkSaver: !!cfg.inkSaver,
+        useCategoryColor: !cfg.inkSaver,
+        textSize: cfg.textSize || cfg.labelSize || "sedang",
+        frameColor: cfg.inkSaver ? "#333333" : "#1d6fb8"
+      });
+      await window.PrintPDF.exportPages(pages, pdfCfg, `aac-${cfg.preset}-${cfg.paper}.pdf`);
+    } catch (err) {
+      appAlert("Gagal membuat PDF lokal: " + (err && err.message ? err.message : err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
   }
 
   window.addEventListener("afterprint", () => {
@@ -995,11 +1533,27 @@
   /* ===================== Pengaturan ===================== */
   function applySettings() {
     document.documentElement.dataset.size = state.settings.size;
+    document.querySelectorAll("[data-qsize]").forEach((b) => {
+      b.classList.toggle("on", b.dataset.qsize === state.settings.size);
+    });
+    if ($("#btnQuickFullscreen")) {
+      const isFs = !!document.fullscreenElement;
+      $("#btnQuickFullscreen").setAttribute("aria-pressed", String(isFs));
+      $("#btnQuickFullscreen").textContent = isFs ? "⛶ Keluar Layar Penuh" : "⛶ Layar Penuh";
+    }
     $("#setSize").value = state.settings.size;
     $("#setGaya").value = state.settings.gaya;
     $("#setRate").value = state.settings.rate;
     $("#rateVal").textContent = Number(state.settings.rate).toFixed(2) + "×";
+    if ($("#setVolume")) {
+      const vol = Number(state.settings.volume) || 1.0;
+      $("#setVolume").value = vol;
+      if ($("#volVal")) $("#volVal").textContent = Math.round(vol * 100) + "%";
+    }
+    if ($("#setGameChoices")) $("#setGameChoices").value = String(state.settings.gameChoices || 3);
+    if ($("#setGameCount")) $("#setGameCount").value = String(state.settings.gameCount || 10);
     $("#setTap").checked = !!state.settings.speakOnTap;
+    if ($("#setFullscreen")) $("#setFullscreen").checked = !!document.fullscreenElement;
   }
 
   function infoSuara() {
@@ -1057,7 +1611,7 @@
     $("#btnBack").onclick = () => { state.strip.pop(); renderStrip(); stopSpeech(); };
     $("#btnClear").onclick = () => { state.strip = []; renderStrip(); stopSpeech(); };
 
-    $("#btnFav").onclick = openFavDialog;
+    if ($("#btnFav")) $("#btnFav").onclick = openFavDialog;
     $("#btnVoices").onclick = openVoiceManager;
     $("#btnEdit").onclick = (e) => {
       state.edit = !state.edit;
@@ -1068,6 +1622,8 @@
     $("#btnPrint").onclick = openPrintDialog;
     $("#btnSettings").onclick = () => { populateVoices(); applySettings(); $("#dlgSettings").showModal(); };
     $("#btnOpenVoicesFromSet").onclick = () => { $("#dlgSettings").close(); openVoiceManager(); };
+    const btnPF = $("#btnPanduanFoto");
+    if (btnPF) btnPF.onclick = () => $("#dlgPanduanFoto").showModal();
 
     $("#vFilterKat").onchange = renderVoiceList;
     $("#vSearch").oninput = renderVoiceList;
@@ -1081,7 +1637,7 @@
         renderGrid();
         renderVoiceList();
         playBlob(f);
-      } catch { alert("File audio gagal disimpan."); }
+      } catch { appAlert("File audio gagal disimpan."); }
       vmUploadId = null;
     };
     $("#dlgVoices").addEventListener("close", () => {
@@ -1090,11 +1646,48 @@
       stopSpeech();
     });
 
-    $("#setSize").onchange = (e) => { state.settings.size = e.target.value; saveSettings(); };
+    document.querySelectorAll("[data-qsize]").forEach((b) => {
+      b.onclick = () => { state.settings.size = b.dataset.qsize; saveSettings(); applySettings(); };
+    });
+    if ($("#btnQuickFullscreen")) {
+      $("#btnQuickFullscreen").onclick = async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+          else appAlert("Mode Layar Penuh tidak didukung atau diblokir oleh peramban ini.");
+        } catch {
+          appAlert("Mode Layar Penuh tidak didukung atau diblokir oleh peramban ini.");
+        }
+        applySettings();
+      };
+    }
+    $("#setSize").onchange = (e) => { state.settings.size = e.target.value; saveSettings(); applySettings(); };
     $("#setGaya").onchange = (e) => { state.settings.gaya = e.target.value; saveSettings(); };
     $("#setRate").oninput = (e) => { state.settings.rate = Number(e.target.value); saveSettings(); };
+    if ($("#setVolume")) $("#setVolume").oninput = (e) => { state.settings.volume = Number(e.target.value); saveSettings(); };
+    if ($("#setGameChoices")) $("#setGameChoices").onchange = (e) => { state.settings.gameChoices = Number(e.target.value) || 3; saveSettings(); };
+    if ($("#setGameCount")) $("#setGameCount").onchange = (e) => { state.settings.gameCount = Number(e.target.value) || 10; saveSettings(); };
     $("#setVoice").onchange = (e) => { state.settings.voiceURI = e.target.value; saveSettings(); };
     $("#setTap").onchange = (e) => { state.settings.speakOnTap = e.target.checked; saveSettings(); };
+    if ($("#setFullscreen")) {
+      $("#setFullscreen").onchange = async (e) => {
+        try {
+          if (e.target.checked) {
+            if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+              await document.documentElement.requestFullscreen();
+            }
+          } else if (document.fullscreenElement && document.exitFullscreen) {
+            await document.exitFullscreen();
+          }
+        } catch {
+          e.target.checked = !!document.fullscreenElement;
+          appAlert("Mode Layar Penuh tidak didukung atau diblokir oleh peramban ini.");
+        }
+      };
+      document.addEventListener("fullscreenchange", () => {
+        if ($("#setFullscreen")) $("#setFullscreen").checked = !!document.fullscreenElement;
+      });
+    }
     $("#btnTestVoice").onclick = () => playCards([{ id: "_tes", teks: "Halo, teman-teman! Ayo kita ngobrol bareng. Kamu mau makan apa?", ucap: "" }]);
     $("#btnResetAll").onclick = async () => {
       if (!confirm("Hapus SEMUA data (profil anak, kartu buatan, foto, rekaman, catatan, pengaturan) di perangkat ini?")) return;
@@ -1120,23 +1713,57 @@
     $("#aDel").onclick = () => { editing.audioBlob = null; editing.audioDel = true; updateAudioUI(); };
     $("#fFotoDel").onclick = () => {
       if (editing.prevURL) { URL.revokeObjectURL(editing.prevURL); editing.prevURL = ""; }
-      editing.fotoBlob = null; editing.fotoDel = true; fFoto.value = ""; updateFotoUI();
+      editing.fotoBlob = null; editing.fotoDel = true; fFoto.value = "";
+      resetCropEditor();
+      updateFotoUI();
     };
-    fFoto.onchange = async () => {
+    fFoto.onchange = () => {
       const f = fFoto.files && fFoto.files[0];
       if (!f) return;
-      try {
-        const blob = await resizeImage(f);
-        if (editing.prevURL) URL.revokeObjectURL(editing.prevURL);
-        editing.fotoBlob = blob; editing.fotoDel = false;
-        editing.prevURL = URL.createObjectURL(blob);
-        updateFotoUI();
-      } catch (e) { alert(e.message || "Foto tidak bisa dibaca."); }
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        cropState = { img, zoom: 1, offX: 0, offY: 0, dragging: false, lastX: 0, lastY: 0 };
+        if (fCropZoom) fCropZoom.value = "1";
+        if (fotoCropWrap) fotoCropWrap.hidden = false;
+        fFotoPrev.hidden = true;
+        drawCropCanvas();
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); appAlert("Foto tidak bisa dibaca."); };
+      img.src = url;
     };
+    if (fCropZoom) {
+      fCropZoom.oninput = (e) => {
+        cropState.zoom = Number(e.target.value) || 1;
+        drawCropCanvas();
+      };
+    }
+    if (fCropCanvas) {
+      fCropCanvas.addEventListener("pointerdown", (e) => {
+        if (!cropState.img) return;
+        cropState.dragging = true;
+        cropState.lastX = e.clientX;
+        cropState.lastY = e.clientY;
+        fCropCanvas.setPointerCapture(e.pointerId);
+      });
+      fCropCanvas.addEventListener("pointermove", (e) => {
+        if (!cropState.dragging || !cropState.img) return;
+        cropState.offX += e.clientX - cropState.lastX;
+        cropState.offY += e.clientY - cropState.lastY;
+        cropState.lastX = e.clientX;
+        cropState.lastY = e.clientY;
+        drawCropCanvas();
+      });
+      const endDrag = () => { cropState.dragging = false; };
+      fCropCanvas.addEventListener("pointerup", endDrag);
+      fCropCanvas.addEventListener("pointercancel", endDrag);
+    }
     $("#dlgCard").addEventListener("close", () => {
       stopRecording();
       if (recStream) recStream.getTracks().forEach((t) => t.stop());
       if (editing && editing.prevURL) URL.revokeObjectURL(editing.prevURL);
+      resetCropEditor();
       stopSpeech();
     });
 
@@ -1164,28 +1791,83 @@
       };
     });
 
+    if ($("#btnPrintBack")) $("#btnPrintBack").onclick = closePrintView;
     $("#printPreset").onchange = (e) => {
       applyPrintPreset(e.target.value);
-      if (e.target.value === "custom") $("#printPickerBox").open = true;
       updatePrintUI();
     };
-    $("#printTpl").onchange = updatePrintUI;
-    $("#printFrame").onchange = updatePrintUI;
-    $("#pceClose").onclick = () => { printEditId = null; $("#printCellEditor").hidden = true; updatePrintUI(); };
+    ["#printPaper", "#printOrient", "#printGrid", "#printLabelSize", "#printTextSize", "#printMarginBind", "#printPhotoSource", "#printInkSaver"].forEach((sel) => {
+      if ($(sel)) $(sel).onchange = updatePrintUI;
+    });
+    if ($("#printResetCfg")) {
+      $("#printResetCfg").onclick = () => {
+        writePrintCfgToUI(PRINT_CFG_DEFAULT);
+        applyPrintPreset(PRINT_CFG_DEFAULT.preset);
+        updatePrintUI();
+      };
+    }
+    if ($("#pceImg")) {
+      $("#pceImg").onchange = () => {
+        const f = $("#pceImg").files && $("#pceImg").files[0];
+        if (!f) return;
+        const url = URL.createObjectURL(f);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          pceCropState = { img, zoom: 1, offX: 0, offY: 0, dragging: false, lastX: 0, lastY: 0 };
+          if ($("#pceCropZoom")) $("#pceCropZoom").value = "1";
+          if ($("#pceCropWrap")) $("#pceCropWrap").hidden = false;
+          if ($("#pceImgName")) $("#pceImgName").textContent = f.name;
+          drawPceCropCanvas();
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); appAlert("Gambar tidak bisa dibaca."); };
+        img.src = url;
+      };
+    }
+    if ($("#pceCropZoom")) {
+      $("#pceCropZoom").oninput = (e) => {
+        pceCropState.zoom = Number(e.target.value) || 1;
+        drawPceCropCanvas();
+      };
+    }
+    const pceCanvas = $("#pceCropCanvas");
+    if (pceCanvas) {
+      pceCanvas.addEventListener("pointerdown", (e) => {
+        if (!pceCropState.img) return;
+        pceCropState.dragging = true;
+        pceCropState.lastX = e.clientX;
+        pceCropState.lastY = e.clientY;
+        pceCanvas.setPointerCapture(e.pointerId);
+      });
+      pceCanvas.addEventListener("pointermove", (e) => {
+        if (!pceCropState.dragging || !pceCropState.img) return;
+        pceCropState.offX += e.clientX - pceCropState.lastX;
+        pceCropState.offY += e.clientY - pceCropState.lastY;
+        pceCropState.lastX = e.clientX;
+        pceCropState.lastY = e.clientY;
+        drawPceCropCanvas();
+      });
+      const endPceDrag = () => { pceCropState.dragging = false; };
+      pceCanvas.addEventListener("pointerup", endPceDrag);
+      pceCanvas.addEventListener("pointercancel", endPceDrag);
+    }
+    $("#pceClose").onclick = () => { printEditId = null; resetPceCropEditor(); $("#printCellEditor").hidden = true; updatePrintUI(); };
     $("#pceSave").onclick = async () => {
       if (!printEditId) return;
       const ov = Object.assign({}, printOverrides[printEditId] || {});
       ov.teks = $("#pceText").value.trim();
-      const f = $("#pceImg").files && $("#pceImg").files[0];
-      if (f) {
+      if (pceCropState.img) {
         try {
-          const blob = await resizeImage(f, 480);
-          if (ov.imgUrl) URL.revokeObjectURL(ov.imgUrl);
-          ov.imgUrl = URL.createObjectURL(blob);
-        } catch { alert("Gambar tidak bisa dibaca."); }
+          const blob = await exportPceCroppedBlob(600);
+          if (blob) {
+            if (ov.imgUrl) URL.revokeObjectURL(ov.imgUrl);
+            ov.imgUrl = URL.createObjectURL(blob);
+          }
+        } catch { appAlert("Gambar tidak bisa diproses."); }
       }
       printOverrides[printEditId] = ov;
       printEditId = null;
+      resetPceCropEditor();
       $("#printCellEditor").hidden = true;
       updatePrintUI();
     };
@@ -1194,6 +1876,7 @@
       if (printOverrides[printEditId] && printOverrides[printEditId].imgUrl) URL.revokeObjectURL(printOverrides[printEditId].imgUrl);
       delete printOverrides[printEditId];
       printEditId = null;
+      resetPceCropEditor();
       $("#printCellEditor").hidden = true;
       updatePrintUI();
     };
@@ -1201,10 +1884,12 @@
       if (!printEditId) return;
       printSelected.delete(printEditId);
       printEditId = null;
+      resetPceCropEditor();
       $("#printCellEditor").hidden = true;
       updatePrintUI();
     };
     $("#doPrint").onclick = doPrint;
+    if ($("#doExportPdf")) $("#doExportPdf").onclick = doExportPdf;
 
     if ("speechSynthesis" in window) {
       speechSynthesis.onvoiceschanged = populateVoices;
@@ -1263,6 +1948,7 @@
     };
     window.addEventListener("appinstalled", () => { btnInstall.hidden = true; });
 
+    enhanceAllSelects(document);
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
     }
@@ -1274,6 +1960,7 @@
     renderTabs, renderGrid, renderStrip, renderStats, openPrintDialog, openVoiceManager, openFavDialog,
     populateVoices, applySettings, infoSuara,
     setChildHooks(h) { childHooks = Object.assign(childHooks, h); },
+    setPrintHooks(h) { printHooks = Object.assign(printHooks, h); },
     setEdit(on) { state.edit = !!on; $("#btnEdit").setAttribute("aria-pressed", String(state.edit)); renderGrid(); },
     openSettings() { populateVoices(); applySettings(); $("#dlgSettings").showModal(); },
     openStats() { renderStats(); $("#dlgStats").showModal(); },

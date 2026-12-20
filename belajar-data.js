@@ -29,15 +29,21 @@
   const level = [
     {
       no: 1,
-      nama: "Kata Benda Dasar (Rutinitas Harian)",
-      info: "Prioritas rutinitas harian: keluarga, makan, mandi, tidur, dan sekolah",
+      nama: "Rutinitas Harian & Orang",
+      info: "Orang terdekat, makan/minum, alat makan, mandi, tidur, dan sekolah",
       kelompok: ["keluarga", "makanan", "alatmakan", "mandi", "tidur", "sekolah"]
     },
     {
       no: 2,
-      nama: "Kata Sifat, Perasaan & Kategori",
-      info: "Hewan, buah, kata sifat, perasaan, dan tempat spesifik",
-      kelompok: ["hewan", "buah", "sifat", "perasaan", "tempat"]
+      nama: "Benda Konkret Lain",
+      info: "Hewan, buah, dan tempat spesifik",
+      kelompok: ["hewan", "buah", "tempat"]
+    },
+    {
+      no: 3,
+      nama: "Perasaan & Kata Sifat",
+      info: "Ekspresi perasaan dan kata sifat dasar",
+      kelompok: ["perasaan", "sifat"]
     }
   ];
 
@@ -119,13 +125,13 @@
     ["makanan", "semangka", "🍉", "besar, isinya merah dan banyak air", "buah", 2, 1],
     ["makanan", "mangga", "🥭", "berwarna kuning dan punya biji besar", "buah", 2, 1],
     ["makanan", "anggur", "🍇", "kecil-kecil dan bergerombol", "buah", 2, 1],
-    // ---- Level 2: kata sifat
-    ["sifat", "besar", "🐘", "ukurannya sangat besar", "sifat", 2, 1],
-    ["sifat", "kecil", "🐜", "ukurannya sangat kecil", "sifat", 2, 1],
-    ["sifat", "panas", "🔥", "terasa hangat atau panas", "sifat", 2, 1],
-    ["sifat", "dingin", "🧊", "terasa sejuk atau dingin seperti es", "sifat", 2, 1],
-    ["sifat", "bersih", "✨", "rapi dan tidak kotor", "sifat", 2, 1],
-    ["sifat", "kotor", "🫧", "kena noda dan perlu dicuci", "sifat", 2, 1],
+    // ---- Level 3: kata sifat
+    ["sifat", "besar", "🐘", "ukurannya sangat besar", "sifat", 3, 1],
+    ["sifat", "kecil", "🐜", "ukurannya sangat kecil", "sifat", 3, 1],
+    ["sifat", "panas", "🔥", "terasa hangat atau panas", "sifat", 3, 1],
+    ["sifat", "dingin", "🧊", "terasa sejuk atau dingin seperti es", "sifat", 3, 1],
+    ["sifat", "bersih", "✨", "rapi dan tidak kotor", "sifat", 3, 1],
+    ["sifat", "kotor", "🫧", "kena noda dan perlu dicuci", "sifat", 3, 1],
     // ---- Level 2: tempat spesifik (bukan simbol abstrak)
     ["tempat", "masjid", "🕌", "bangunan tempat beribadah umat Islam", "tempat", 2, 1],
     ["tempat", "gereja", "⛪", "bangunan tempat beribadah umat Kristen", "tempat", 2, 1],
@@ -133,11 +139,11 @@
     ["tempat", "rumah sakit", "🏥", "tempat untuk berobat ke dokter", "tempat", 2, 0],
     ["tempat", "sekolah", "🏫", "tempat untuk belajar bersama guru", "tempat", 2, 0],
     ["tempat", "taman", "🌳", "tempat untuk bermain di luar rumah", "tempat", 2, 0],
-    // ---- Level 2: perasaan (deskripsi konkret tanpa membocorkan nama kata)
-    ["perasaan", "senang", "😀", "wajahnya tersenyum lebar", "perasaan", 2, 0],
-    ["perasaan", "sedih", "😢", "keluar air mata di pipinya", "perasaan", 2, 0],
-    ["perasaan", "marah", "😠", "alisnya mengerut dan cemberut", "perasaan", 2, 0],
-    ["perasaan", "takut", "😨", "matanya terbuka lebar dan kaget", "perasaan", 2, 0]
+    // ---- Level 3: perasaan (deskripsi konkret tanpa membocorkan nama kata)
+    ["perasaan", "senang", "😀", "wajahnya tersenyum lebar", "perasaan", 3, 0],
+    ["perasaan", "sedih", "😢", "keluar air mata di pipinya", "perasaan", 3, 0],
+    ["perasaan", "marah", "😠", "alisnya mengerut dan cemberut", "perasaan", 3, 0],
+    ["perasaan", "takut", "😨", "matanya terbuka lebar dan kaget", "perasaan", 3, 0]
   ];
 
   // Soal fungsi kelompok (Tahap 2) & asosiasi konsep tinggi (Tahap 3) sesuai arahan dokter di PDF
