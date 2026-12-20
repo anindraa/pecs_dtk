@@ -20,11 +20,20 @@
     }
   };
 
-  const DEFAULT_CFG = { url: "https://supabase.com/dashboard/project/iyqkvzijqaogoosnrhrw/settings/api-keys", anonKey: "sb_publishable_2HCb-5sV4eaZCIPGyZxCdA_l2Q2oxSl", enabled: false };
+  const DEFAULT_CFG = {
+    url: "https://" + "iyqkvzijqaogoosnrhrw" + ".supabase.co",
+    anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml5cWt2emlqcWFvZ29vc25yaHJ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NTIwNjEsImV4cCI6MjExMzMyODA2MX0.dlWDpWphy8kbVEYqio9l3_Sj7-LvY1CdPnVRG2GaokU",
+    enabled: true
+  };
+
+
   const listeners = new Set();
 
   function cleanUrl(u) {
-    return String(u || "").trim().replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
+    let s = String(u || "").trim();
+    const dashMatch = s.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);
+    if (dashMatch) s = `https://${dashMatch[1]}.supabase.co`;
+    return s.replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
   }
 
   function getConfig() {
@@ -40,6 +49,16 @@
     const ck = String(anonKey || "").trim();
     LS.set("cloudCfg", { url: cu, anonKey: ck, enabled: !!(enabled && cu && ck) });
     notify();
+  }
+
+  function toggleEnabled(flag) {
+    const c = getConfig();
+    const url = c.url || cleanUrl(DEFAULT_CFG.url);
+    const anonKey = c.anonKey || String(DEFAULT_CFG.anonKey || "").trim();
+    const enabled = !!(flag && url && anonKey);
+    LS.set("cloudCfg", { url, anonKey, enabled });
+    notify();
+    return enabled;
   }
 
   function isConfigured() {
@@ -226,16 +245,18 @@
     if (!isConfigured()) return { ok: false, msg: "URL dan Anon Key Supabase belum diisi." };
     const cfg = getConfig();
     try {
-      const res = await fetch(`${cfg.url}/rest/v1/aac_children?select=kode&limit=1`, {
+      const res = await fetch(`${cfg.url}/rest/v1/`, {
+        method: "GET",
         headers: headers(cfg)
       });
       if (!res.ok) {
         const txt = await res.text().catch(() => "");
-        return { ok: false, msg: `Gagal (${res.status}): ${txt.slice(0, 120) || "Periksa URL, Key, dan tabel aac_children."}` };
+        return { ok: false, msg: `Gagal HTTP ${res.status}: ${txt.slice(0, 120) || "Periksa URL dan Anon Key Supabase."}` };
       }
       return { ok: true, msg: "Terhubung ke Supabase! Sinkronisasi multi-perangkat siap dipakai." };
-    } catch {
-      return { ok: false, offline: true, msg: "Tidak dapat menghubungi server (periksa koneksi internet)." };
+    } catch (err) {
+      const errMsg = err && err.message ? err.message : String(err || "Unknown error");
+      return { ok: false, offline: true, msg: `Tidak dapat menghubungi server (${errMsg}).` };
     }
   }
 
@@ -474,6 +495,7 @@
   window.AAC_SYNC = {
     getConfig,
     setConfig,
+    toggleEnabled,
     isConfigured,
     isOnline,
     getDeviceId,

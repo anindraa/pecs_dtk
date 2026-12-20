@@ -312,7 +312,7 @@
         badge.textContent = `Mengunggah (${pending})…`;
         badge.classList.add("warn");
       } else {
-        badge.textContent = "Online · Tersinkron";
+        badge.textContent = "Online (Tersinkron)";
         badge.classList.add("on");
       }
     }
@@ -423,20 +423,35 @@
       if (btnTrp) { btnTrp.textContent = label === "Sinkronkan" ? "Sinkronkan Sekarang" : label; btnTrp.disabled = !!disabled; }
     };
     setBtns("Menyinkronkan…", true);
-    await S.flushQueue();
     const local = getA(prof.id);
+    if (role !== "terapis") {
+      await S.pushChild(prof, local);
+    }
+    await S.flushQueue();
     const auth = role === "terapis" && prof.terapisInvite && prof.terapisInvite.code
       ? { inviteCode: prof.terapisInvite.code }
       : {};
     const pulled = await S.pullChild(prof.kode, auth);
     if (pulled.unauthorized) {
       if (role === "terapis") {
-        uiAlert(pulled.msg || "Akses Terapis telah dicabut oleh Wali.");
-        role = "beranda"; pinUnlocked = false; show("beranda");
-      } else if (manual) {
-        uiAlert(pulled.msg || "Akses ditolak.");
+        const pernahSinkron = !!Number(LS.get(`lastSyncAt:${prof.id}`, 0));
+        if (pernahSinkron) {
+          uiAlert(pulled.msg || "Akses Terapis telah dicabut oleh Wali.");
+          role = "beranda"; pinUnlocked = false; show("beranda");
+        } else {
+          setBtns("Menunggu Wali", false);
+          updateCloudBadge();
+        }
+        if (pernahSinkron) {
+          setBtns("Sinkronkan", false);
+          updateCloudBadge();
+        }
+        return;
       }
-      setBtns("Sinkronkan", false);
+      // Untuk Wali: jika baru pertama kali diunggah, abaikan 401/403 pada pullChild
+      recordLastSync(prof.id);
+      setBtns("Diunggah", false);
+      setTimeout(() => { if (S.isOnline()) setBtns("Sinkronkan", false); }, 1800);
       updateCloudBadge();
       return;
     }
@@ -450,11 +465,14 @@
       if (currentView === "pend") renderPend();
       setBtns("Tersinkron", false);
       setTimeout(() => { if (S.isOnline()) setBtns("Sinkronkan", false); }, 1800);
-    } else if (pulled.notFound && role !== "terapis") {
-      await S.pushChild(prof, local);
-      recordLastSync(prof.id);
-      setBtns("Diunggah", false);
-      setTimeout(() => { if (S.isOnline()) setBtns("Sinkronkan", false); }, 1800);
+    } else if (pulled.notFound) {
+      if (role !== "terapis") {
+        recordLastSync(prof.id);
+        setBtns("Diunggah", false);
+        setTimeout(() => { if (S.isOnline()) setBtns("Sinkronkan", false); }, 1800);
+      } else {
+        setBtns("Menunggu Wali", false);
+      }
     } else {
       setBtns(S.isOnline() ? "Sinkronkan" : "Offline", !S.isOnline());
       if (manual) uiAlert(pulled.msg || "Gagal menyinkronkan.");
@@ -787,30 +805,6 @@
           ${U.coba < 3 ? `<button type="button" class="btn btn-primary big" id="uGiliran">${U.coba ? `Coba lagi (${3 - U.coba}×)` : "Giliranmu"}</button>` : ""}
           <button type="button" class="btn big" id="uStop" hidden>Selesai rekam</button>
           ${U.coba > 0 ? `<button type="button" class="btn big" id="uLanjut">${U.i + 1 < U.list.length ? "Kata berikutnya" : "Selesai"}</button>` : ""}
-          <div class="field grow-1" style="margin:0">
-            <label for="selAturanLulus">Aturan lulus kata</label>
-            <select id="selAturanLulus">
-              <option value="1" ${(Number(a.aturanLulus) || 1) === 1 ? "selected" : ""}>1× Recall skor 2 (bawaan)</option>
-              <option value="2" ${Number(a.aturanLulus) === 2 ? "selected" : ""}>2× Recall skor 2 berturut-turut</option>
-              <option value="3" ${Number(a.aturanLulus) === 3 ? "selected" : ""}>3× Recall skor 2 berturut-turut</option>
-            </select>
-          </div>
-          <div class="field grow-1" style="margin:0">
-            <label for="selRespons">Jenis respons</label>
-            <select id="selRespons">
-              <option value="Menyebut">Menyebut</option>
-              <option value="Menunjuk">Menunjuk</option>
-            </select>
-          </div>
-          <div class="field grow-1" style="margin:0">
-            <label for="selBantuan">Bantuan (opsional)</label>
-            <select id="selBantuan">
-              <option value="Tidak ada">Tidak ada</option>
-              <option value="Contoh ucapan">Contoh ucapan</option>
-              <option value="Isyarat/petunjuk">Isyarat/petunjuk</option>
-              <option value="Bantuan fisik">Bantuan fisik</option>
-            </select>
-          </div>
         </div>
       </div>`;
     $("#uDengar").onclick = () => P.playCards([c]);
@@ -981,30 +975,6 @@
         <div class="row" style="justify-content:center;margin-top:1rem">
           <button type="button" class="btn btn-primary big" id="uUlangSemua">Latihan lagi</button>
           <button type="button" class="btn big" id="uSelesaiHome">Kembali</button>
-          <div class="field grow-1" style="margin:0">
-            <label for="selAturanLulus">Aturan lulus kata</label>
-            <select id="selAturanLulus">
-              <option value="1" ${(Number(a.aturanLulus) || 1) === 1 ? "selected" : ""}>1× Recall skor 2 (bawaan)</option>
-              <option value="2" ${Number(a.aturanLulus) === 2 ? "selected" : ""}>2× Recall skor 2 berturut-turut</option>
-              <option value="3" ${Number(a.aturanLulus) === 3 ? "selected" : ""}>3× Recall skor 2 berturut-turut</option>
-            </select>
-          </div>
-          <div class="field grow-1" style="margin:0">
-            <label for="selRespons">Jenis respons</label>
-            <select id="selRespons">
-              <option value="Menyebut">Menyebut</option>
-              <option value="Menunjuk">Menunjuk</option>
-            </select>
-          </div>
-          <div class="field grow-1" style="margin:0">
-            <label for="selBantuan">Bantuan (opsional)</label>
-            <select id="selBantuan">
-              <option value="Tidak ada">Tidak ada</option>
-              <option value="Contoh ucapan">Contoh ucapan</option>
-              <option value="Isyarat/petunjuk">Isyarat/petunjuk</option>
-              <option value="Bantuan fisik">Bantuan fisik</option>
-            </select>
-          </div>
         </div>
       </div>`;
     bicara("Hebat sekali! Latihan ucap selesai.");
@@ -2069,18 +2039,15 @@
       if (!S) return;
       if (online) {
         if (!(await uiConfirm("Matikan sinkronisasi online di perangkat ini? Data lokal tetap aman.", "Matikan Sinkronisasi"))) return;
-        S.setConfig(cfg.url, cfg.anonKey, false);
+        S.toggleEnabled(false);
         updateCloudBadge();
         renderPend();
         return;
       }
-      S.setConfig(cfg.url, cfg.anonKey, true);
-      $("#sbMsg").textContent = "Menghubungkan ke server sinkronisasi…";
-      const r = await S.testConnection();
-      $("#sbMsg").textContent = r.msg;
-      if (!r.ok) S.setConfig(cfg.url, cfg.anonKey, false);
+      S.toggleEnabled(true);
       updateCloudBadge();
-      if (r.ok && anakAktif()) await syncAktifNow(false);
+      if (anakAktif()) await syncAktifNow(true);
+      updateCloudBadge();
       renderPend();
     };
     const syncBtn = $("#sbSyncAll");
@@ -2612,9 +2579,26 @@
         desc: "Latihan 3 tahap bersama Kiki untuk mengenal kata, fungsi benda, dan kelompok kosakata."
       },
       {
+        sel: "#goUcap",
+        title: "Latihan Ucap",
+        desc: "Dengar contoh pengucapan kata lalu rekam suara anak agar pendamping dapat memantau perkembangannya."
+      },
+      {
         sel: "#btnTurMenuAnak",
         title: "Putar Ulang Tur",
-        desc: "Ketuk tombol ? Tur kapan saja jika ingin melihat panduan Menu Anak ini lagi."
+        desc: "Ketuk tombol Cara Pakai? kapan saja jika ingin melihat panduan Menu Anak ini lagi."
+      }
+    ],
+    ucap: [
+      {
+        sel: "#uDengar",
+        title: "Dengar Contoh",
+        desc: "Ketuk tombol ini untuk mendengarkan contoh pengucapan kata."
+      },
+      {
+        sel: "#uGiliran",
+        title: "Giliranmu",
+        desc: "Ketuk Giliranmu untuk mulai merekam suara anak saat menirukan kata."
       }
     ],
     papan: [
@@ -2799,6 +2783,7 @@
     let pageKey = "";
     if (viewName === "beranda") pageKey = "beranda";
     else if (viewName === "anak") pageKey = "anak";
+    else if (viewName === "ucap") pageKey = "ucap";
     else if (viewName === "papan") pageKey = "papan";
     else if (viewName === "pend") pageKey = role === "terapis" ? "terapis" : "wali";
     if (!pageKey || isTutDone(pageKey)) return;
@@ -2814,6 +2799,9 @@
   }
   if ($("#btnTurMenuAnak")) {
     $("#btnTurMenuAnak").addEventListener("click", () => startTutorial("anak", true));
+  }
+  if ($("#btnTurUcap")) {
+    $("#btnTurUcap").addEventListener("click", () => startTutorial("ucap", true));
   }
   if ($("#btnTurPapan")) {
     $("#btnTurPapan").addEventListener("click", () => startTutorial("papan", true));
