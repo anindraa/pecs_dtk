@@ -146,7 +146,10 @@
       <svg class="kiki top-logo" aria-hidden="true"><use href="#kiki"/></svg>
       <h1>Papan Komunikasi</h1>
     </div>
-    <span id="cloudBadge" class="cloud-badge" title="Status sinkronisasi">Offline</span>
+    <div class="row topbar-right">
+      <button id="btnTurBeranda" type="button" class="chip btn-tur" title="Putar ulang tur Beranda" aria-label="Cara Pakai Beranda">Cara Pakai?</button>
+      <span id="cloudBadge" class="cloud-badge" title="Status sinkronisasi">Offline</span>
+    </div>
   </header>
   <div class="page">
     <div class="mascot"><svg class="kiki md" aria-hidden="true"><use href="#kiki"/></svg><div class="bubble">Halo, teman! Aku Kiki. Hari ini mau ngapain?</div></div>
@@ -165,7 +168,10 @@
           <button class="btn btn-soft" id="btnAnakBaru" type="button">+ Tambah anak</button>
           <button class="btn btn-soft" id="btnPantauKode" type="button">Pantau via Kode</button>
         </div>
-        <small id="berandaHint" class="banner-hint">Anak langsung masuk tanpa PIN. Menu Pendamping dilindungi PIN 4 angka.</small>
+        <small id="berandaHint" class="banner-hint">Anak langsung masuk tanpa PIN. Wali masuk via PIN 4 angka; Terapis masuk via kode undangan dari Wali.</small>
+        <div id="usiaBanner" class="edit-banner" style="margin-top:.5rem" hidden>
+          <strong>Anjuran anak &lt; 2 tahun:</strong> Kartu fisik dari foto lingkungan anak sendiri lebih dianjurkan. Versi digital tetap boleh digunakan selama memakai foto nyata.
+        </div>
       </div>
     </div>
 
@@ -179,22 +185,29 @@
           <div class="mt">Anak</div>
           <div class="ms">Bicara dan bermain belajar</div>
         </div>
-        <span class="mini-row" id="anakMini" aria-hidden="true"></span>
       </button>
       <button class="menu-btn tone-blue" id="goPend">
         <span class="mb-ico" aria-hidden="true"><svg class="ico"><use href="#i-heart"/></svg></span>
-        <span class="role-kicker">Dilindungi PIN</span>
+        <span class="role-kicker">PIN Wali</span>
         <div>
-          <div class="mt">Pendamping</div>
-          <div class="ms">Monitoring, target kata, skor 2/1/0, suara dan cetak</div>
+          <div class="mt">Wali</div>
+          <div class="ms">Kartu personal, observasi harian, latihan rumah, akses terapis</div>
+        </div>
+      </button>
+      <button class="menu-btn" id="goTerapis">
+        <span class="mb-ico" aria-hidden="true"><svg class="ico"><use href="#i-star"/></svg></span>
+        <span class="role-kicker">Undangan Wali</span>
+        <div>
+          <div class="mt">Terapis</div>
+          <div class="ms">Target 5–10 kata, skor 0/1/2, konfirmasi lulus &amp; laporan</div>
         </div>
       </button>
       <button class="menu-btn" id="goPanduan">
         <span class="mb-ico" aria-hidden="true"><svg class="ico"><use href="#i-book"/></svg></span>
-        <span class="role-kicker">Bantuan</span>
+        <span class="role-kicker">Bantuan &amp; SOP</span>
         <div>
           <div class="mt">Panduan</div>
-          <div class="ms">Cara pakai, sinkron online, dan panduan foto nyata</div>
+          <div class="ms">Tutorial anak, SOP Wali, SOP Terapis, dan SOP Teknis</div>
         </div>
       </button>
     </div>
@@ -207,8 +220,11 @@
 <!-- Menu anak -->
 <section id="viewAnak" class="view" hidden>
   <header class="topbar">
-    <button class="chip" data-nav="beranda">Kembali</button>
-    <h1 id="anakHalo">Halo!</h1>
+    <div class="row">
+      <button class="chip" data-nav="beranda">Kembali</button>
+      <h1 id="anakHalo">Halo!</h1>
+    </div>
+    <button id="btnTurMenuAnak" type="button" class="chip btn-tur" title="Putar ulang tur Menu Anak" aria-label="Cara Pakai Menu Anak">Cara Pakai?</button>
   </header>
   <div class="page">
     <div class="mascot"><svg class="kiki md" aria-hidden="true"><use href="#kiki"/></svg><div class="bubble">Yeay, kamu datang! Mau ngobrol atau main?</div></div>
@@ -229,7 +245,7 @@
           <div class="ms">Tebak gambar, fungsi benda, dan kelompok bersama Kiki</div>
         </div>
       </button>
-      <button class="menu-btn tone-coral" id="goUcap">
+      <button class="menu-btn tone-coral" id="goUcap" hidden>
         <span class="mb-ico" aria-hidden="true"><svg class="ico"><use href="#i-note"/></svg></span>
         <span class="role-kicker">Latihan Suara</span>
         <div>
@@ -266,7 +282,10 @@
       <button class="chip" data-nav="beranda">Kembali</button>
       <h1 id="pendTitle">Pendamping</h1>
     </div>
-    <button class="chip chip-accent" id="btnSyncNow" type="button" hidden>Sinkronkan</button>
+    <div class="row topbar-right">
+      <button class="chip btn-tur" id="btnTurPend" type="button" title="Putar ulang tur halaman ini" aria-label="Cara Pakai halaman ini">Cara Pakai?</button>
+      <button class="chip chip-accent" id="btnSyncNow" type="button" hidden>Sinkronkan</button>
+    </div>
   </header>
   <nav class="tabs" id="pendTabs"></nav>
   <div class="page" id="pendBody"></div>
@@ -275,9 +294,10 @@
 <!-- Panduan -->
 <section id="viewPanduan" class="view" hidden>
   <header class="topbar">
-    <button class="chip" data-nav="beranda">Kembali</button>
-    <h1>Panduan</h1>
+    <button class="chip" id="panduanBack" type="button">Kembali</button>
+    <h1>Panduan &amp; SOP</h1>
   </header>
+  <nav class="tabs" id="panduanTabs"></nav>
   <div class="page">
     <div class="mascot"><svg class="kiki md" aria-hidden="true"><use href="#kiki"/></svg><div class="bubble">Yuk, kenalan sama aplikasinya!</div></div>
     <div class="prose" id="panduanBody"></div>
@@ -290,13 +310,28 @@
   <h1 id="appName">Papan Komunikasi</h1>
   <div class="actions">
     <button id="btnHome" class="chip">Kembali</button>
-    <button id="btnFav" class="chip chip-warm">Favorit</button>
     <button id="btnEdit" class="chip" aria-pressed="false">Mode Edit</button>
     <button id="btnVoices" class="chip">Tambah Suara</button>
     <button id="btnStats" class="chip">Statistik</button>
     <button id="btnPrint" class="chip">Cetak</button>
     <button id="btnInstall" class="chip" hidden>Pasang</button>
     <button id="btnSettings" class="chip">Pengaturan</button>
+    <div id="boardQuickControls" class="board-quick-controls" aria-label="Pengatur ukuran kartu">
+      <div class="bqc-sizes" role="group" aria-label="Ukuran kartu">
+        <button type="button" class="bqc-btn" data-qsize="kecil" title="Ukuran kartu kecil">K</button>
+        <button type="button" class="bqc-btn" data-qsize="sedang" title="Ukuran kartu sedang">S</button>
+        <button type="button" class="bqc-btn" data-qsize="besar" title="Ukuran kartu besar">B</button>
+      </div>
+    </div>
+    <button id="btnTurPapan" class="chip btn-tur" type="button" title="Putar ulang tur Papan AAC" aria-label="Cara Pakai Papan AAC">Cara Pakai?</button>
+    <button id="btnChildLock" class="chip" title="Kunci tampilan Mode Anak permanen">Kunci Anak</button>
+    <button id="btnChildUnlock" class="btn-child-unlock" type="button" aria-label="Tahan 3 detik untuk membuka kunci Wali" title="Tahan 3 detik untuk membuka kunci Wali" hidden>
+      <svg class="unlock-ring" viewBox="0 0 40 40" aria-hidden="true">
+        <circle class="ring-bg" cx="20" cy="20" r="17"/>
+        <circle class="ring-fg" cx="20" cy="20" r="17"/>
+      </svg>
+      <span class="unlock-dots" aria-hidden="true">•••</span>
+    </button>
   </div>
 </header>
 
@@ -311,12 +346,6 @@
     <button id="btnSaveFav" class="btn sb-fav" title="Simpan ke Favorit" aria-label="Simpan kalimat ke favorit">Simpan ke Favorit</button>
   </div>
 </section>
-
-<div id="levelFilter" class="level-filter" aria-label="Filter level kategori">
-  <button type="button" class="chipk on" data-lf="semua">Semua kategori</button>
-  <button type="button" class="chipk" data-lf="1">Level 1 · Rutinitas</button>
-  <button type="button" class="chipk" data-lf="2">Level 2 · Kategori &amp; Sifat</button>
-</div>
 
 <div id="editBanner" class="edit-banner" hidden>
   <strong>Mode Edit aktif.</strong> Ketuk kartu untuk mengubah teks, foto nyata, atau suara rekaman. Gunakan kartu “+ Tambah” untuk membuat kartu baru.
@@ -333,12 +362,24 @@
 
 <!-- Tambah anak -->
 <dialog id="dlgAnak" aria-labelledby="hAnak">
-  <h2 id="hAnak">Tambah identitas anak</h2>
+  <div class="dlg-head">
+    <h2 id="hAnak">Tambah identitas anak</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
   <form id="anakForm" autocomplete="off">
     <div class="field"><label for="anakNama">Nama atau panggilan anak</label>
       <input id="anakNama" type="text" maxlength="30" required placeholder="Misalnya: Bima"></div>
     <div class="field"><label for="anakCatatan">Catatan singkat (opsional)</label>
       <input id="anakCatatan" type="text" maxlength="100" placeholder="Misalnya: Ruang Terapi RS Menur / jadwal Selasa-Jumat"></div>
+    <div class="field check">
+      <label><input id="anakBawah2" type="checkbox"> Anak berusia di bawah 2 tahun</label>
+    </div>
+    <div id="anakUsiaInfo" class="edit-banner" style="margin:.35rem 0 .6rem" hidden>
+      <strong>Anjuran untuk anak &lt; 2 tahun:</strong> Kartu fisik dari foto lingkungan anak sendiri lebih baik. Versi digital tetap boleh digunakan selama memakai foto nyata.
+    </div>
+    <div class="field check">
+      <label><input id="anakConsent" type="checkbox" required> Saya sebagai orang tua/wali menyetujui pencatatan profil &amp; latihan komunikasi anak di perangkat ini (tanpa persetujuan, data tidak disimpan).</label>
+    </div>
     <p class="muted">Anak akan mendapat <strong>Kode Identitas</strong> unik (mis. <code>AAC-4829</code>) agar pendamping bisa memantau dari perangkat lain.</p>
     <div class="row end"><span class="spacer"></span>
       <button type="button" class="btn" data-close>Batal</button>
@@ -348,7 +389,10 @@
 
 <!-- Pantau anak via Kode (Online) -->
 <dialog id="dlgLink" aria-labelledby="hLink">
-  <h2 id="hLink">Pantau anak via Kode Identitas</h2>
+  <div class="dlg-head">
+    <h2 id="hLink">Pantau anak via Kode Identitas</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
   <form id="linkForm" autocomplete="off">
     <p class="muted">Masukkan <strong>Kode Identitas Anak</strong> (mis. <code>AAC-4829</code>) dari perangkat anak untuk menarik dan memantau perkembangannya secara online.</p>
     <div class="field">
@@ -364,7 +408,10 @@
 
 <!-- PIN Pendamping -->
 <dialog id="dlgPin" aria-labelledby="hPin">
-  <h2 id="hPin">PIN Pendamping</h2>
+  <div class="dlg-head">
+    <h2 id="hPin">PIN Pendamping</h2>
+    <button type="button" class="btn-dlg-close" id="btnPinClose" aria-label="Tutup">✕</button>
+  </div>
   <form id="pinForm" autocomplete="off">
     <p id="pinDesc" class="muted">Masukkan PIN 4 angka untuk membuka menu Pendamping.</p>
     <div class="field">
@@ -384,9 +431,31 @@
   </form>
 </dialog>
 
+<!-- Akses Terapis via Kode Undangan Wali -->
+<dialog id="dlgTerapis" aria-labelledby="hTerapis">
+  <div class="dlg-head">
+    <h2 id="hTerapis">Masuk sebagai Terapis</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
+  <form id="terapisForm" autocomplete="off">
+    <p class="muted">Masukkan <strong>Kode Undangan Terapis</strong> yang diberikan oleh Wali anak (lihat di menu <em>Wali → Anak &amp; Akses Terapis</em>).</p>
+    <div class="field">
+      <label for="terapisKode">Kode Undangan Terapis</label>
+      <input id="terapisKode" type="text" maxlength="16" required placeholder="TRP-XXXX" class="code-input">
+    </div>
+    <p id="terapisErr" class="err-msg" hidden></p>
+    <div class="row end"><span class="spacer"></span>
+      <button type="button" class="btn" data-close>Batal</button>
+      <button type="submit" class="btn btn-primary">Masuk</button></div>
+  </form>
+</dialog>
+
 <!-- Persetujuan Orang Tua untuk Rekaman Latihan Ucap -->
 <dialog id="dlgConsentUcap" aria-labelledby="hConsentUcap">
-  <h2 id="hConsentUcap">Persetujuan Rekaman Suara Anak</h2>
+  <div class="dlg-head">
+    <h2 id="hConsentUcap">Persetujuan Rekaman Suara Anak</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
   <p>Fitur <strong>Latihan Ucap</strong> merekam suara anak selama beberapa detik agar orang tua atau terapis dapat mendengarkan dan memberi skor perkembangan.</p>
   <ul class="skor-legend">
     <li>Rekaman disimpan <strong>hanya di perangkat ini</strong> dan <strong>tidak pernah diunggah ke server online (Supabase)</strong>.</li>
@@ -395,14 +464,17 @@
   </ul>
   <div class="row end">
     <span class="spacer"></span>
-    <button type="button" class="btn" data-close>Belum sekarang</button>
+    <button type="button" class="btn" data-close>Batal</button>
     <button type="button" class="btn btn-primary" id="btnSetujuUcap">Saya setuju (Orang tua / Terapis)</button>
   </div>
 </dialog>
 
 <!-- Pengaturan -->
 <dialog id="dlgSettings" aria-labelledby="hSettings">
-  <h2 id="hSettings">Pengaturan Suara &amp; Tampilan</h2>
+  <div class="dlg-head">
+    <h2 id="hSettings">Pengaturan Suara &amp; Tampilan</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
   <div class="field">
     <label for="setSize">Ukuran kartu</label>
     <select id="setSize">
@@ -423,6 +495,28 @@
     <input id="setRate" type="range" min="0.5" max="1.2" step="0.05">
   </div>
   <div class="field">
+    <label for="setVolume">Volume suara aplikasi: <span id="volVal"></span></label>
+    <input id="setVolume" type="range" min="0.2" max="1.0" step="0.1">
+  </div>
+  <div class="row">
+    <div class="field grow-1">
+      <label for="setGameChoices">Pilihan jawaban game</label>
+      <select id="setGameChoices">
+        <option value="2">2 pilihan</option>
+        <option value="3">3 pilihan (bawaan)</option>
+        <option value="4">4 pilihan</option>
+      </select>
+    </div>
+    <div class="field grow-1">
+      <label for="setGameCount">Jumlah soal per sesi</label>
+      <select id="setGameCount">
+        <option value="5">5 soal</option>
+        <option value="8">8 soal</option>
+        <option value="10">10 soal (bawaan)</option>
+      </select>
+    </div>
+  </div>
+  <div class="field">
     <label for="setVoice">Suara otomatis (TTS Bahasa Indonesia)</label>
     <select id="setVoice"></select>
     <small id="voiceInfo" class="muted"></small>
@@ -430,6 +524,15 @@
   </div>
   <div class="field check">
     <label><input id="setTap" type="checkbox"> Ucapkan kata otomatis saat kartu ditekan</label>
+  </div>
+  <div class="field">
+    <label>Filter level kategori papan</label>
+    <div id="levelFilter" class="level-filter" aria-label="Filter level kategori">
+      <button type="button" class="chipk on" data-lf="semua">Semua kategori</button>
+      <button type="button" class="chipk" data-lf="1">Level 1 · Rutinitas</button>
+      <button type="button" class="chipk" data-lf="2">Level 2 · Hewan, Buah &amp; Tempat</button>
+      <button type="button" class="chipk" data-lf="3">Level 3 · Perasaan &amp; Sifat</button>
+    </div>
   </div>
   <div class="row end">
     <button class="btn" id="btnTestVoice" type="button">Coba suara</button>
@@ -442,7 +545,10 @@
 
 <!-- Kelola / Tambah Suara -->
 <dialog id="dlgVoices" class="dlg-wide" aria-labelledby="hVoices">
-  <h2 id="hVoices">Kelola &amp; Tambah Suara Kartu</h2>
+  <div class="dlg-head">
+    <h2 id="hVoices">Kelola &amp; Tambah Suara Kartu</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
   <p class="muted">Semua kartu sudah <strong>langsung bersuara</strong> memakai suara Bahasa Indonesia bawaan. Anda dapat mengganti suara kartu tertentu dengan rekaman suara orang tua/terapis atau file audio.</p>
   <div class="row voice-toolbar">
     <select id="vFilterKat" class="grow-1"></select>
@@ -460,7 +566,10 @@
 
 <!-- Kalimat Favorit (Menu Catatan PDF 2.1) -->
 <dialog id="dlgFav" class="dlg-wide" aria-labelledby="hFav">
-  <h2 id="hFav">Catatan Kalimat Favorit</h2>
+  <div class="dlg-head">
+    <h2 id="hFav">Catatan Kalimat Favorit</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
   <p class="muted">Kumpulan kalimat atau kata yang paling sering dipakai sehari-hari. Ketuk <strong>Putar</strong> untuk langsung diucapkan.</p>
   <div id="favBody"></div>
   <div class="row end">
@@ -471,7 +580,10 @@
 
 <!-- Ubah / tambah kartu -->
 <dialog id="dlgCard" aria-labelledby="cardTitle">
-  <h2 id="cardTitle">Kartu</h2>
+  <div class="dlg-head">
+    <h2 id="cardTitle">Kartu</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
   <form id="cardForm" autocomplete="off">
     <div class="field">
       <label for="fTeks">Kata / frasa</label>
@@ -493,10 +605,22 @@
     </div>
     <div class="field">
       <label for="fFoto">Foto nyata benda / foto personal anak (disarankan)</label>
+      <div class="edit-banner" style="margin:.35rem 0 .5rem;font-size:.86rem">
+        Gunakan foto jepretan sendiri, bukan dari internet. Minta izin orang yang difoto. Foto ini hanya tersimpan di perangkat ini.
+        <button type="button" class="btn btn-xs" id="btnPanduanFoto" style="margin-left:.35rem">Panduan Foto</button>
+      </div>
       <div class="row">
         <img id="fFotoPrev" class="foto-prev" alt="Pratinjau foto" hidden>
         <input id="fFoto" type="file" accept="image/*">
         <button type="button" class="btn" id="fFotoDel">Hapus foto</button>
+      </div>
+      <div id="fotoCropWrap" class="crop-wrap" hidden>
+        <canvas id="fCropCanvas" width="300" height="300" aria-label="Area crop foto 1 banding 1"></canvas>
+        <div class="crop-controls">
+          <label for="fCropZoom">Perbesar (Zoom)</label>
+          <input id="fCropZoom" type="range" min="1" max="3" step="0.05" value="1">
+          <small class="muted">Geser foto di dalam kotak 1:1 untuk mengatur posisi. Disimpan seragam 600×600 px.</small>
+        </div>
       </div>
     </div>
     <div class="field">
@@ -518,9 +642,33 @@
   </form>
 </dialog>
 
+<!-- Panduan Foto untuk Wali & Terapis -->
+<dialog id="dlgPanduanFoto" class="dlg-wide" aria-labelledby="hPanduanFoto">
+  <div class="dlg-head">
+    <h2 id="hPanduanFoto">Panduan Foto Nyata</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
+  <ol class="skor-legend">
+    <li>Pakai foto jepretan sendiri, jangan dari internet (risiko hak cipta).</li>
+    <li>Satu benda per foto, latar polos, cahaya cukup, tidak buram.</li>
+    <li>Hindari foto yang bisa ditafsirkan dua arah (mis. benda bulat oranye bisa dikira apel atau jeruk). Satu kartu, satu makna.</li>
+    <li>Foto orang butuh izin dari yang difoto. Untuk anak, izin orang tuanya.</li>
+    <li>Untuk perasaan, pakai satu orang yang sama dengan beragam ekspresi. Foto anak sendiri saat senang juga boleh.</li>
+    <li>Foto personal hanya tersimpan di perangkat ini dan tidak dikirim ke terapis atau server.</li>
+    <li>Wali bertanggung jawab atas foto yang diunggah sendiri. Foto bawaan telah dikurasi agar aman dan ramah anak.</li>
+  </ol>
+  <div class="row end">
+    <span class="spacer"></span>
+    <button class="btn btn-primary" data-close type="button">Tutup</button>
+  </div>
+</dialog>
+
 <!-- Catatan penggunaan (statistik) -->
 <dialog id="dlgStats" aria-labelledby="hStats">
-  <h2 id="hStats">Statistik penggunaan papan</h2>
+  <div class="dlg-head">
+    <h2 id="hStats">Statistik penggunaan papan</h2>
+    <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
+  </div>
   <p class="muted">Kartu yang paling sering ditekan oleh anak aktif.</p>
   <div id="statsBody"></div>
   <div class="row end">
@@ -531,79 +679,195 @@
   </div>
 </dialog>
 
-<!-- Cetak Papan Komunikasi Interaktif (Template Board A4 + Edit Gambar & Teks) -->
-<dialog id="dlgPrint" class="dlg-xl" aria-labelledby="hPrint">
-  <h2 id="hPrint">Cetak Papan Komunikasi (Template A4)</h2>
-  <p class="muted">Template papan komunikasi langsung siap pakai. <strong>Ketuk kartu mana saja pada papan di bawah</strong> untuk mengubah tulisan atau mengganti gambar/fotonya sebelum dicetak.</p>
-  <div class="row print-toolbar">
-    <select id="printPreset" class="grow-1" aria-label="Pilih isi template papan">
-      <option value="komunikasi">Template Papan Komunikasi Lengkap (Inti, Perasaan, Kebutuhan)</option>
-      <option value="level1">Template Rutinitas Harian (Level 1: Makan, Mandi, Tidur)</option>
-      <option value="level2">Template Hewan, Buah &amp; Tempat (Level 2)</option>
-      <option value="custom">Pilih kartu manual di bawah…</option>
-    </select>
-    <select id="printTpl" class="grow-1" aria-label="Ukuran grid A4">
-      <option value="4">Grid 4 kolom (Besar · anak &lt;2 th)</option>
-      <option value="6" selected>Grid 6 kolom (Papan A4 standar)</option>
-      <option value="8">Grid 8 kolom (Papan A4 lengkap · landscape)</option>
-    </select>
-    <select id="printFrame" style="width:auto" aria-label="Warna bingkai papan">
-      <option value="#0ca6d8">Bingkai Biru Cerah</option>
-      <option value="#7c3aed">Bingkai Ungu Pastel</option>
-      <option value="#1da69a">Bingkai Teal Segar</option>
-      <option value="#ef8a2c">Bingkai Oranye Hangat</option>
-    </select>
+<!-- Studio Editor Cetak Kartu (Halaman Penuh) -->
+<section id="viewPrint" class="view print-studio" hidden aria-label="Studio Cetak Kartu">
+  <header class="topbar print-studio-top">
+    <div class="row print-top-left">
+      <button id="btnPrintBack" class="chip" type="button">← Kembali</button>
+      <h1 id="hPrint">Studio Cetak Kartu</h1>
+      <span id="printSummary" class="print-summary-pill"></span>
+    </div>
+    <div class="row print-top-actions">
+      <button class="btn btn-soft btn-xs" id="printResetCfg" type="button">Reset</button>
+      <button class="btn btn-soft" id="doPrint" type="button">Cetak</button>
+      <button class="btn btn-primary" id="doExportPdf" type="button">Simpan PDF Lokal</button>
+    </div>
+  </header>
+
+  <!-- Bilah Alat Studio (Bersih & Terfokus) -->
+  <div class="print-studio-toolbar" role="toolbar" aria-label="Pengaturan tata letak cetak">
+    <label class="pt-ctrl">
+      <span>Preset</span>
+      <select id="printPreset" aria-label="Pilih preset cetak">
+        <option value="aac_book">AAC Book (Multifolder)</option>
+        <option value="papan_inti">Papan Inti (1 Lembar)</option>
+        <option value="kartu">Kartu Lepas (Potong)</option>
+      </select>
+    </label>
+    <label class="pt-ctrl">
+      <span>Kertas</span>
+      <select id="printPaper" aria-label="Ukuran kertas">
+        <option value="a4" selected>A4</option>
+        <option value="a5">A5</option>
+      </select>
+    </label>
+    <label class="pt-ctrl">
+      <span>Orientasi</span>
+      <select id="printOrient" aria-label="Orientasi kertas">
+        <option value="landscape" selected>Landscape</option>
+        <option value="portrait">Portrait</option>
+      </select>
+    </label>
+    <label class="pt-ctrl">
+      <span>Grid</span>
+      <select id="printGrid" aria-label="Ukuran grid kartu">
+        <option value="2x3">2×3 (6 kartu)</option>
+        <option value="3x4" selected>3×4 (12 kartu)</option>
+        <option value="4x5">4×5 (20 kartu)</option>
+        <option value="6x5">6×5 (30 kartu)</option>
+      </select>
+    </label>
+    <label class="pt-ctrl">
+      <span>Foto &amp; Label</span>
+      <select id="printLabelSize" aria-label="Ukuran foto dan label">
+        <option value="kecil">Kecil</option>
+        <option value="sedang" selected>Sedang</option>
+        <option value="besar">Besar</option>
+      </select>
+    </label>
+    <label class="pt-ctrl">
+      <span>Margin Jilid</span>
+      <select id="printMarginBind" aria-label="Margin jilid">
+        <option value="0" selected>0 mm</option>
+        <option value="10">10 mm</option>
+        <option value="15">15 mm</option>
+      </select>
+    </label>
+    <label class="pt-ctrl">
+      <span>Sumber Foto</span>
+      <select id="printPhotoSource" aria-label="Pilihan sumber foto cetak">
+        <option value="custom" selected>Gunakan Foto Custom Papan AAC</option>
+        <option value="bawaan">Gunakan Foto Bawaan</option>
+      </select>
+    </label>
+    <label class="pt-ctrl">
+      <span>Ukuran Teks Kartu</span>
+      <select id="printTextSize" aria-label="Ukuran font label kartu">
+        <option value="kecil">Kecil</option>
+        <option value="sedang" selected>Sedang</option>
+        <option value="besar">Besar</option>
+      </select>
+    </label>
+    <label class="pt-ctrl pt-ctrl-toggle">
+      <span>Mode Tinta</span>
+      <span class="pt-toggle-pill">
+        <input id="printInkSaver" type="checkbox">
+        <span>Hemat Tinta (Hitam-Putih)</span>
+      </span>
+    </label>
   </div>
 
-  <details id="printPickerBox" class="print-prev-box">
-    <summary><strong>Pilih / tambah kartu ke papan</strong> (<span id="printCount"></span>)</summary>
-    <div class="row" style="margin:.5rem 0">
-      <button type="button" class="btn" id="printAll">Pilih semua</button>
-      <button type="button" class="btn" id="printNone">Kosongkan</button>
-    </div>
-    <div id="printCats" class="chips"></div>
-    <div id="printCards" class="print-pick"></div>
-  </details>
-
-  <!-- Editor cepat saat kartu di papan pratinjau diklik -->
-  <div id="printCellEditor" class="card-box print-cell-ed" hidden>
-    <div class="row between" style="margin-bottom:.4rem">
-      <strong>Edit kartu di papan cetak</strong>
-      <button type="button" class="btn btn-xs" id="pceClose">Tutup</button>
-    </div>
-    <div class="row">
-      <div class="field grow-2" style="margin:0">
-        <label for="pceText">Tulisan pada kartu cetak</label>
-        <input id="pceText" type="text" maxlength="40" placeholder="Tulis kata atau kalimat">
+  <!-- Area Utama Kanvas Kertas -->
+  <div class="print-studio-workspace">
+    <details id="printPickerBox" class="print-picker-drawer">
+      <summary><strong>Pilih kartu / folder untuk dicetak</strong> · <span id="printCount"></span></summary>
+      <div class="row" style="margin:.6rem 0 .45rem">
+        <button type="button" class="btn btn-xs" id="printAll">Pilih semua</button>
+        <button type="button" class="btn btn-xs" id="printNone">Kosongkan</button>
       </div>
-      <div class="field grow-1" style="margin:0">
-        <label for="pceImg">Ganti gambar/foto</label>
-        <input id="pceImg" type="file" accept="image/*">
+      <div id="printCats" class="chips"></div>
+      <div id="printCards" class="print-pick"></div>
+    </details>
+
+    <div id="printWarnings" class="print-warnings" hidden></div>
+
+    <!-- Editor cepat saat kartu di kanvas pratinjau diklik -->
+    <div id="printCellEditor" class="card-box print-cell-ed" hidden>
+      <div class="row between" style="margin-bottom:.45rem">
+        <strong>Edit kartu terpilih di pratinjau</strong>
+        <button type="button" class="btn btn-xs" id="pceClose">Tutup</button>
+      </div>
+      <div class="row pce-fields-row">
+        <div class="field grow-2" style="margin:0">
+          <label for="pceText">Teks pada kartu cetak</label>
+          <input id="pceText" type="text" maxlength="40" placeholder="Tulis kata atau kalimat">
+        </div>
+        <div class="field grow-1" style="margin:0">
+          <label>Ganti foto kartu</label>
+          <div class="pce-upload-row">
+            <label class="btn btn-soft pce-upload-btn" id="pcePickBtn" for="pceImg">
+              <span aria-hidden="true">📷</span>
+              <span>Pilih Foto</span>
+              <input id="pceImg" type="file" accept="image/*" hidden>
+            </label>
+            <span id="pceImgName" class="muted pce-img-name"></span>
+          </div>
+        </div>
+      </div>
+      <div id="pceCropWrap" class="crop-wrap pce-crop-wrap" hidden>
+        <canvas id="pceCropCanvas" width="300" height="300" aria-label="Area crop foto kartu cetak 1 banding 1"></canvas>
+        <div class="crop-controls">
+          <label for="pceCropZoom">Perbesar (Zoom)</label>
+          <input id="pceCropZoom" type="range" min="1" max="3" step="0.05" value="1">
+          <small class="muted">Geser foto di dalam kotak 1:1 untuk mengatur posisi. Hasil otomatis seragam 1:1 (600×600 px).</small>
+        </div>
+      </div>
+      <div class="row" style="margin-top:.55rem">
+        <button type="button" class="btn btn-primary btn-xs" id="pceSave">Terapkan</button>
+        <button type="button" class="btn btn-xs" id="pceReset">Kembalikan asli</button>
+        <button type="button" class="btn btn-danger btn-xs" id="pceRemove">Hapus dari cetak</button>
       </div>
     </div>
-    <div class="row" style="margin-top:.5rem">
-      <button type="button" class="btn btn-primary" id="pceSave">Terapkan ke papan</button>
-      <button type="button" class="btn" id="pceReset">Kembalikan asli</button>
-      <button type="button" class="btn btn-danger" id="pceRemove">Hapus dari papan</button>
+
+    <p class="print-canvas-hint muted">Ketuk kartu mana saja pada kertas pratinjau di bawah untuk mengubah teks atau mengganti fotonya sebelum disimpan ke PDF.</p>
+
+    <div class="print-canvas-stage">
+      <div id="printPreview" class="print-pages-preview"></div>
     </div>
   </div>
+</section>
 
-  <div class="print-board-wrap">
-    <div id="printPreview" class="print-board-preview"></div>
+<!-- Modal kustom pengganti alert/confirm/prompt browser -->
+<dialog id="dlgAppModal" class="dlg-app-modal" aria-labelledby="appModalTitle">
+  <div class="dlg-head">
+    <h2 id="appModalTitle">Informasi</h2>
+    <button type="button" class="btn-dlg-close" id="appModalClose" aria-label="Tutup">✕</button>
   </div>
-
-  <div class="row end">
+  <p id="appModalMsg" class="app-modal-msg"></p>
+  <div id="appModalInputWrap" class="field" hidden>
+    <input id="appModalInput" type="text" autocomplete="off">
+  </div>
+  <div class="row end" style="margin-top:.75rem">
     <span class="spacer"></span>
-    <button class="btn" data-close type="button">Batal</button>
-    <button class="btn btn-primary" id="doPrint" type="button">Cetak Papan A4</button>
+    <button type="button" class="btn" id="appModalCancel" hidden>Batal</button>
+    <button type="button" class="btn btn-primary" id="appModalOk">OK</button>
   </div>
 </dialog>
 
+<div id="appToast" class="app-toast" role="status" aria-live="polite" hidden></div>
+
 <div id="printArea" aria-hidden="true"></div>
+
+<div id="tutorialOverlay" class="tutorial-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="tutTitle">
+  <div id="tutorialSpotlight" class="tutorial-spotlight"></div>
+  <div id="tutorialCard" class="tutorial-card">
+    <div class="tutorial-step-badge" id="tutStepBadge">Langkah 1 dari 5</div>
+    <h3 id="tutTitle" class="tutorial-title"></h3>
+    <p id="tutDesc" class="tutorial-desc"></p>
+    <div class="tutorial-actions">
+      <button type="button" class="btn btn-soft btn-xs" id="tutSkip">Lewati</button>
+      <div class="row" style="gap:.4rem">
+        <button type="button" class="btn btn-soft btn-xs" id="tutPrev">Kembali</button>
+        <button type="button" class="btn btn-primary btn-xs" id="tutNext">Lanjut</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script src="sync.js"></script>
 <script src="data.js"></script>
 <script src="belajar-data.js"></script>
+<script src="print-pdf.js"></script>
 <script src="app.js"></script>
 <script src="studio.js"></script>
 <script src="belajar.js"></script>
