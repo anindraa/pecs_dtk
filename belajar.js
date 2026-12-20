@@ -2248,28 +2248,85 @@
     $("#goPend").onclick = () => mintaAksesPendamping(() => { role = "wali"; tabPend = "kartu"; show("pend"); });
     const goTerapis = $("#goTerapis");
     if (goTerapis) goTerapis.onclick = () => {
+      const akt = anakAktif();
+      if ($("#terapisAnakKode")) $("#terapisAnakKode").value = (akt && akt.kode) || "";
       $("#terapisKode").value = "";
       $("#terapisErr").hidden = true;
       $("#dlgTerapis").showModal();
     };
     const terapisForm = $("#terapisForm");
-    if (terapisForm) terapisForm.addEventListener("submit", (e) => {
+    if (terapisForm) terapisForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const input = $("#terapisKode").value.trim().toUpperCase();
-      const match = daftarAnak().find((k) => k.terapisInvite && k.terapisInvite.active && k.terapisInvite.code === input);
-      if (!match) {
-        const err = $("#terapisErr");
-        err.textContent = "Kode undangan tidak valid atau sudah dicabut oleh Wali.";
+      const err = $("#terapisErr");
+      err.hidden = true;
+      const rawAnak = ($("#terapisAnakKode") ? $("#terapisAnakKode").value : "").trim().toUpperCase();
+      const kodeAnak = S && S.normalKode ? S.normalKode(rawAnak) : rawAnak;
+      const inviteKode = $("#terapisKode").value.trim().toUpperCase();
+      if (!kodeAnak || !inviteKode) {
+        err.textContent = "Masukkan Kode Anak dan Kode Undangan Terapis.";
         err.hidden = false;
         return;
       }
-      LS.set("anakAktif", match.id);
-      $("#dlgTerapis").close();
-      role = "terapis";
-      pinUnlocked = true;
-      tabPend = "skor";
-      resetIdleTimer();
-      show("pend");
+
+      const match = daftarAnak().find((k) =>
+        k.kode === kodeAnak && k.terapisInvite && k.terapisInvite.active && k.terapisInvite.code === inviteKode
+      );
+      if (match) {
+        LS.set("anakAktif", match.id);
+        $("#dlgTerapis").close();
+        role = "terapis";
+        pinUnlocked = true;
+        tabPend = "skor";
+        resetIdleTimer();
+        show("pend");
+        return;
+      }
+
+      if (S && S.isConfigured()) {
+        if (!S.isOnline()) {
+          err.textContent = "Koneksi internet diperlukan untuk menghubungkan profil anak dari perangkat Wali.";
+          err.hidden = false;
+          return;
+        }
+        const submitBtn = terapisForm.querySelector('button[type="submit"]');
+        const oldTxt = submitBtn ? submitBtn.textContent : "";
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Menghubungkan…"; }
+        const res = await S.pullChild(kodeAnak, { inviteCode: inviteKode });
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = oldTxt; }
+
+        if (res.ok && res.profile) {
+          const l = daftarAnak();
+          let prof = l.find((x) => x.kode === res.profile.kode);
+          const invObj = Object.assign({}, res.profile.terapisInvite || {}, { code: inviteKode, active: true });
+          if (!prof) {
+            const id = tambahAnak(res.profile.nama, res.profile.catatan, res.profile.kode, { terapisInvite: invObj });
+            saveA(mergeChildData(getA(id), res.data, res.events || []), id, true);
+            LS.set("anakAktif", id);
+            recordLastSync(id);
+          } else {
+            prof.nama = res.profile.nama;
+            prof.catatan = res.profile.catatan || prof.catatan || "";
+            prof.terapisInvite = invObj;
+            LS.set("anak", l);
+            saveA(mergeChildData(getA(prof.id), res.data, res.events || []), prof.id, true);
+            LS.set("anakAktif", prof.id);
+            recordLastSync(prof.id);
+          }
+          $("#dlgTerapis").close();
+          role = "terapis";
+          pinUnlocked = true;
+          tabPend = "skor";
+          resetIdleTimer();
+          show("pend");
+          return;
+        }
+        err.textContent = res.msg || "Kode Anak atau Kode Undangan tidak valid.";
+        err.hidden = false;
+        return;
+      }
+
+      err.textContent = "Kode Anak atau Kode Undangan tidak valid atau sudah dicabut oleh Wali.";
+      err.hidden = false;
     });
     $("#goPanduan").onclick = () => { tabPanduan = "wali"; renderPanduan(); show("panduan"); };
     if ($("#panduanBack")) $("#panduanBack").onclick = () => show(panduanReturnView || prevView || "beranda");

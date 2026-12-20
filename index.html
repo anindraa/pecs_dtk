@@ -441,7 +441,11 @@
     <button type="button" class="btn-dlg-close" data-close aria-label="Tutup">✕</button>
   </div>
   <form id="terapisForm" autocomplete="off">
-    <p class="muted">Masukkan <strong>Kode Undangan Terapis</strong> yang diberikan oleh Wali anak (lihat di menu <em>Wali → Anak &amp; Akses Terapis</em>).</p>
+    <p class="muted">Masukkan <strong>Kode Anak</strong> dan <strong>Kode Undangan Terapis</strong> yang diberikan oleh Wali anak (lihat di menu <em>Wali → Anak &amp; Akses Terapis</em>).</p>
+    <div class="field">
+      <label for="terapisAnakKode">Kode Anak</label>
+      <input id="terapisAnakKode" type="text" maxlength="16" required placeholder="AAC-XXXX" class="code-input">
+    </div>
     <div class="field">
       <label for="terapisKode">Kode Undangan Terapis</label>
       <input id="terapisKode" type="text" maxlength="16" required placeholder="TRP-XXXX" class="code-input">
