@@ -167,7 +167,6 @@
 
   function stripPrivateFields(data) {
     const safe = Object.assign({}, data || {}, { updatedAt: (data && data.updatedAt) || Date.now() });
-    delete safe.rekaman;
     delete safe.foto;
     delete safe.fotoWali;
     delete safe.customPhotos;
@@ -265,6 +264,7 @@
     const kode = normalKode(profile.kode);
     if (!isConfigured()) return { ok: false, unconfigured: true };
     const safeData = stripPrivateFields(data);
+    if (profile.nama) safeData.nama = String(profile.nama).slice(0, 30);
     if (!isOnline()) {
       enqueue(profile, safeData);
       return { ok: false, offline: true, queued: true };
@@ -418,6 +418,7 @@
         ok: true,
         profile: {
           kode: row.kode,
+          nama: row.nama || (row.payload && row.payload.nama) || row.kode || "Anak",
           catatan: row.catatan || "",
           terapisInvite: {
             code: row.terapis_invite_code || "",

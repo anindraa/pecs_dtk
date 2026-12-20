@@ -251,7 +251,7 @@
     const prof = {
       id,
       kode,
-      nama: nama.trim(),
+      nama: String(nama || "Anak").trim(),
       catatan: String(catatan || "").trim(),
       bawah2Tahun: !!extra.bawah2Tahun,
       consentAt: extra.consentAt || Date.now(),
@@ -384,6 +384,16 @@
       const lv = stats[k] || { n: 0, last: 0 }, rv = r.stats[k] || { n: 0, last: 0 };
       stats[k] = { n: Math.max(lv.n || 0, rv.n || 0), last: Math.max(lv.last || 0, rv.last || 0) };
     });
+    const rekMap = new Map();
+    [...(r.rekaman || []), ...(l.rekaman || [])].forEach((rk) => {
+      if (!rk || !rk.id) return;
+      const prev = rekMap.get(rk.id) || {};
+      rekMap.set(rk.id, Object.assign({}, prev, rk, {
+        audioData: rk.audioData || prev.audioData || "",
+        skor: rk.skor !== null && rk.skor !== undefined ? rk.skor : (prev.skor ?? null),
+        catatan: rk.catatan || prev.catatan || ""
+      }));
+    });
     return {
       target: [...new Set([...l.target, ...r.target])].slice(0, 10),
       obs: [...obsMap.values()].sort((a, b) => a.t - b.t),
@@ -396,7 +406,7 @@
       dikuasai: [...new Set([...(l.dikuasai || []), ...(r.dikuasai || [])])],
       favorit: [...favMap.values()].slice(0, 50),
       stats,
-      rekaman: l.rekaman || [],
+      rekaman: [...rekMap.values()].sort((a, b) => (a.t || 0) - (b.t || 0)).slice(-30),
       ucapDurasi: l.ucapDurasi || 5,
       updatedAt: Math.max(l.updatedAt || 0, r.updatedAt || 0)
     };
@@ -425,6 +435,24 @@
     setBtns("Menyinkronkan…", true);
     const local = getA(prof.id);
     if (role !== "terapis") {
+      let rekChanged = false;
+      for (const rk of (local.rekaman || [])) {
+        if (rk && rk.id && !rk.audioData) {
+          try {
+            const b = await DB.get(`rek:${prof.id}:${rk.id}`);
+            if (b) {
+              rk.audioData = await new Promise((res) => {
+                const fr = new FileReader();
+                fr.onload = () => res(typeof fr.result === "string" ? fr.result : "");
+                fr.onerror = () => res("");
+                fr.readAsDataURL(b);
+              });
+              if (rk.audioData) rekChanged = true;
+            }
+          } catch { /* abaikan */ }
+        }
+      }
+      if (rekChanged) saveA(local, prof.id, true);
       await S.pushChild(prof, local);
     }
     await S.flushQueue();
@@ -456,6 +484,14 @@
       return;
     }
     if (pulled.ok) {
+      if (pulled.profile && pulled.profile.nama && pulled.profile.nama !== prof.kode) {
+        const l = daftarAnak();
+        const p = l.find((x) => x.id === prof.id);
+        if (p && p.nama !== pulled.profile.nama) {
+          p.nama = pulled.profile.nama;
+          LS.set("anak", l);
+        }
+      }
       const merged = mergeChildData(local, pulled.data, pulled.events || []);
       saveA(merged, prof.id, true);
       if (role !== "terapis") {
@@ -633,6 +669,13 @@
   /* ===================== Level (Hanya dikontrol Terapis, game terpisah) ===================== */
   const sesiLevel = (a, no) => a.game.filter((g) => g.lv === no).sort((x, y) => x.t - y.t);
   const akurasi = (g) => g.total ? g.benar / g.total : 0;
+  const lulusLevel = (a, no) => {
+    const s = sesiLevel(a, no).slice(-3);
+    if (s.length < 3) return false;
+    const avg = s.reduce((sum, g) => sum + akurasi(g), 0) / s.length;
+    const tgls = new Set(s.map((g) => ymd(g.t)));
+    return avg >= 0.8 && tgls.size >= 2;
+  };
   const levelTerbuka = (a, no) => no === 1 || (a.bukaLevel || 1) >= no;
 
   /* ===================== Beranda & menu anak ===================== */
@@ -926,6 +969,12 @@
         const rekId = "r" + Date.now().toString(36);
         try {
           await DB.set(`rek:${idAnak}:${rekId}`, blob);
+          const audioData = await new Promise((res) => {
+            const fr = new FileReader();
+            fr.onload = () => res(typeof fr.result === "string" ? fr.result : "");
+            fr.onerror = () => res("");
+            fr.readAsDataURL(blob);
+          });
           const a = getA(idAnak);
           a.rekaman = a.rekaman || [];
           a.rekaman.push({
@@ -939,9 +988,10 @@
             statusCek: ev.status,
             skorSaran: ev.skorSaran,
             skor: null,
-            catatan: ""
+            catatan: "",
+            audioData
           });
-          saveA(a, idAnak, true); // lokal saja, tidak diunggah ke Supabase
+          saveA(a, idAnak, false);
         } catch { /* abaikan jika penuh */ }
       }
       U.coba++;
@@ -1238,7 +1288,9 @@
     });
     const a = anakAktif();
     const labelRole = role === "terapis" ? "Terapis" : "Wali";
-    $("#pendTitle").textContent = a ? `${labelRole} · ${a.nama} (${a.kode})` : labelRole;
+    $("#pendTitle").textContent = a
+      ? (a.nama && a.nama !== a.kode ? `${labelRole} · ${a.nama} (${a.kode})` : `${labelRole} · ${a.kode}`)
+      : labelRole;
     const body = $("#pendBody");
     body.innerHTML = "";
     if (!a && tabPend !== "data" && tabPend !== "studio") {
@@ -1504,12 +1556,12 @@
         <li><strong>Skor 0</strong>: Belum mampu menyebutkan/memahami sama sekali.</li>
       </ul>
       <div class="card-box">
-        <div class="row">
-          <div class="field grow-1" style="margin:0">
+        <div class="terapis-filter-grid">
+          <div class="field" style="margin:0">
             <label for="inpTglObs">Tanggal pengamatan</label>
             <input id="inpTglObs" type="date" value="${esc(hari)}">
           </div>
-          <div class="field grow-1" style="margin:0">
+          <div class="field" style="margin:0">
             <label for="selTahapSesi">Tahap pertemuan</label>
             <select id="selTahapSesi">
               <option value="Ajarkan" ${tahapSesi === "Ajarkan" ? "selected" : ""}>1. Ajarkan (baru)</option>
@@ -1517,7 +1569,7 @@
               <option value="Recall" ${tahapSesi === "Recall" ? "selected" : ""}>3. Recall / Uji (dihitung lulus)</option>
             </select>
           </div>
-          <div class="field grow-1" style="margin:0">
+          <div class="field" style="margin:0">
             <label for="selAturanLulus">Aturan lulus kata</label>
             <select id="selAturanLulus">
               <option value="1" ${(Number(a.aturanLulus) || 1) === 1 ? "selected" : ""}>1× Recall skor 2 (bawaan)</option>
@@ -1525,7 +1577,7 @@
               <option value="3" ${Number(a.aturanLulus) === 3 ? "selected" : ""}>3× Recall skor 2 berturut-turut</option>
             </select>
           </div>
-          <div class="field grow-1" style="margin:0">
+          <div class="field" style="margin:0">
             <label for="selRespons">Jenis respons</label>
             <select id="selRespons">
               <option value="Menyebut">Menyebut</option>
@@ -1645,19 +1697,21 @@
     const list = (a.rekaman || []).slice().sort((x, y) => y.t - x.t);
     body.innerHTML = `
       <div class="card-box">
-        <div class="row between">
+        <div class="row between" style="align-items:flex-start;margin-bottom:.85rem">
           <div>
-            <h3>Pengaturan Latihan Ucap</h3>
-            <p class="muted" style="margin:0">Rekaman suara anak hanya disimpan di perangkat ini (tidak dikirim ke Supabase) dan otomatis dihapus setelah 90 hari.</p>
+            <h3 style="margin:0 0 .25rem">Pengaturan Latihan Ucap</h3>
+            <p class="muted" style="margin:0">Rekaman suara anak tersimpan aman &amp; tersinkron ke Terapis, serta otomatis dihapus setelah 90 hari.</p>
           </div>
-          <div class="row">
-            <label for="selDurasiUcap">Durasi rekam:</label>
-            <select id="selDurasiUcap" style="width:auto">
+          ${list.length ? '<button type="button" class="btn btn-danger" id="btnHapusSemuaRek">Hapus semua</button>' : ""}
+        </div>
+        <div class="terapis-filter-grid">
+          <div class="field" style="margin:0">
+            <label for="selDurasiUcap">Durasi rekam</label>
+            <select id="selDurasiUcap">
               ${[3, 4, 5, 6, 8, 10].map((d) => `<option value="${d}" ${(a.ucapDurasi || 5) === d ? "selected" : ""}>${d} detik</option>`).join("")}
             </select>
-            ${list.length ? '<button type="button" class="btn btn-danger" id="btnHapusSemuaRek">Hapus semua</button>' : ""}
           </div>
-          <div class="field grow-1" style="margin:0">
+          ${role === "terapis" ? `<div class="field" style="margin:0">
             <label for="selAturanLulus">Aturan lulus kata</label>
             <select id="selAturanLulus">
               <option value="1" ${(Number(a.aturanLulus) || 1) === 1 ? "selected" : ""}>1× Recall skor 2 (bawaan)</option>
@@ -1665,14 +1719,14 @@
               <option value="3" ${Number(a.aturanLulus) === 3 ? "selected" : ""}>3× Recall skor 2 berturut-turut</option>
             </select>
           </div>
-          <div class="field grow-1" style="margin:0">
+          <div class="field" style="margin:0">
             <label for="selRespons">Jenis respons</label>
             <select id="selRespons">
               <option value="Menyebut">Menyebut</option>
               <option value="Menunjuk">Menunjuk</option>
             </select>
           </div>
-          <div class="field grow-1" style="margin:0">
+          <div class="field" style="margin:0">
             <label for="selBantuan">Bantuan (opsional)</label>
             <select id="selBantuan">
               <option value="Tidak ada">Tidak ada</option>
@@ -1680,7 +1734,7 @@
               <option value="Isyarat/petunjuk">Isyarat/petunjuk</option>
               <option value="Bantuan fisik">Bantuan fisik</option>
             </select>
-          </div>
+          </div>` : ""}
         </div>
       </div>
       ${list.map((r) => {
@@ -1699,9 +1753,9 @@
           </div></div>
           <div class="skor">
             <button type="button" class="btn" data-rplay="${esc(r.id)}">Putar</button>
-            <button type="button" class="btn ${r.skor === 0 ? "btn-primary" : ""}" data-rskor="0">Skor 0</button>
+            ${role === "terapis" ? `<button type="button" class="btn ${r.skor === 0 ? "btn-primary" : ""}" data-rskor="0">Skor 0</button>
             <button type="button" class="btn ${r.skor === 1 ? "btn-primary" : ""}" data-rskor="1">Skor 1</button>
-            <button type="button" class="btn ${r.skor === 2 ? "btn-primary" : ""}" data-rskor="2">Skor 2</button>
+            <button type="button" class="btn ${r.skor === 2 ? "btn-primary" : ""}" data-rskor="2">Skor 2</button>` : ""}
             <button type="button" class="btn" data-rdl="${esc(r.id)}">Unduh</button>
             <button type="button" class="btn btn-danger" data-rdel="${esc(r.id)}">Hapus</button>
           </div>
@@ -1718,13 +1772,25 @@
       for (const r of (x.rekaman || [])) { try { await DB.del(`rek:${idAnak}:${r.id}`); } catch { /* abaikan */ } }
       x.rekaman = []; saveA(x, idAnak, true); renderPend();
     };
+    const getRekBlob = async (rid) => {
+      let blob = await DB.get(`rek:${idAnak}:${rid}`);
+      if (blob) return blob;
+      const recObj = (getA(idAnak).rekaman || []).find((r) => r.id === rid);
+      if (recObj && recObj.audioData) {
+        try {
+          const res = await fetch(recObj.audioData);
+          if (res.ok) return await res.blob();
+        } catch { /* abaikan */ }
+      }
+      return null;
+    };
     body.querySelectorAll("[data-rplay]").forEach((b) => b.onclick = async () => {
-      const blob = await DB.get(`rek:${idAnak}:${b.dataset.rplay}`);
+      const blob = await getRekBlob(b.dataset.rplay);
       if (!blob) { uiAlert("Berkas rekaman tidak ditemukan di perangkat ini."); return; }
       P.playBlob(blob);
     });
     body.querySelectorAll("[data-rdl]").forEach((b) => b.onclick = async () => {
-      const blob = await DB.get(`rek:${idAnak}:${b.dataset.rdl}`);
+      const blob = await getRekBlob(b.dataset.rdl);
       if (!blob) { uiAlert("Berkas rekaman tidak ditemukan."); return; }
       const url = URL.createObjectURL(blob);
       const aEl = document.createElement("a"); aEl.href = url; aEl.download = `latihan-${b.dataset.rdl}.webm`;
@@ -2294,6 +2360,12 @@
         try {
           const res = await S.pullChild(kodeAnak, { inviteCode: inviteKode });
           if (res.ok && res.profile) {
+            const srvInv = res.profile.terapisInvite || {};
+            if (!srvInv.active || srvInv.code !== inviteKode) {
+              err.textContent = "Kode Undangan Terapis tidak cocok atau sudah dicabut oleh Wali.";
+              err.hidden = false;
+              return;
+            }
             const l = daftarAnak();
             let prof = l.find((x) => x.kode === res.profile.kode);
             const invObj = Object.assign({}, res.profile.terapisInvite || {}, { code: inviteKode, active: true });
