@@ -2289,39 +2289,44 @@
           return;
         }
         const submitBtn = terapisForm.querySelector('button[type="submit"]');
-        const oldTxt = submitBtn ? submitBtn.textContent : "";
+        const oldTxt = submitBtn ? submitBtn.textContent : "Masuk";
         if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Menghubungkan…"; }
-        const res = await S.pullChild(kodeAnak, { inviteCode: inviteKode });
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = oldTxt; }
-
-        if (res.ok && res.profile) {
-          const l = daftarAnak();
-          let prof = l.find((x) => x.kode === res.profile.kode);
-          const invObj = Object.assign({}, res.profile.terapisInvite || {}, { code: inviteKode, active: true });
-          if (!prof) {
-            const id = tambahAnak(res.profile.nama, res.profile.catatan, res.profile.kode, { terapisInvite: invObj });
-            saveA(mergeChildData(getA(id), res.data, res.events || []), id, true);
-            LS.set("anakAktif", id);
-            recordLastSync(id);
-          } else {
-            prof.nama = res.profile.nama;
-            prof.catatan = res.profile.catatan || prof.catatan || "";
-            prof.terapisInvite = invObj;
-            LS.set("anak", l);
-            saveA(mergeChildData(getA(prof.id), res.data, res.events || []), prof.id, true);
-            LS.set("anakAktif", prof.id);
-            recordLastSync(prof.id);
+        try {
+          const res = await S.pullChild(kodeAnak, { inviteCode: inviteKode });
+          if (res.ok && res.profile) {
+            const l = daftarAnak();
+            let prof = l.find((x) => x.kode === res.profile.kode);
+            const invObj = Object.assign({}, res.profile.terapisInvite || {}, { code: inviteKode, active: true });
+            if (!prof) {
+              const id = tambahAnak(res.profile.nama, res.profile.catatan, res.profile.kode, { terapisInvite: invObj });
+              saveA(mergeChildData(getA(id), res.data, res.events || []), id, true);
+              LS.set("anakAktif", id);
+              recordLastSync(id);
+            } else {
+              prof.nama = res.profile.nama;
+              prof.catatan = res.profile.catatan || prof.catatan || "";
+              prof.terapisInvite = invObj;
+              LS.set("anak", l);
+              saveA(mergeChildData(getA(prof.id), res.data, res.events || []), prof.id, true);
+              LS.set("anakAktif", prof.id);
+              recordLastSync(prof.id);
+            }
+            $("#dlgTerapis").close();
+            role = "terapis";
+            pinUnlocked = true;
+            tabPend = "skor";
+            resetIdleTimer();
+            show("pend");
+            return;
           }
-          $("#dlgTerapis").close();
-          role = "terapis";
-          pinUnlocked = true;
-          tabPend = "skor";
-          resetIdleTimer();
-          show("pend");
-          return;
+          err.textContent = res.msg || "Kode Anak atau Kode Undangan tidak valid.";
+          err.hidden = false;
+        } catch (ex) {
+          err.textContent = "Gagal masuk: " + (ex && ex.message ? ex.message : String(ex));
+          err.hidden = false;
+        } finally {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = oldTxt; }
         }
-        err.textContent = res.msg || "Kode Anak atau Kode Undangan tidak valid.";
-        err.hidden = false;
         return;
       }
 
