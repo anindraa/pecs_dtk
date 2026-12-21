@@ -7,6 +7,7 @@ const ASSETS = [
   "style.css",
   "assets/fonts/fraunces-latin-700-normal.woff2",
   "sync.js",
+  "print-pdf.js",
   "app.js",
   "data.js",
   "belajar-data.js",
