@@ -463,7 +463,7 @@ small {
 .ob-nav > .tutur-action {
   grid-area: 1 / 3;
   justify-self: end;
-  min-inline-size: min(100%, 8.25rem);
+  min-inline-size: min(100%, 8.75rem);
 }
 
 .ob-dots {
@@ -517,7 +517,7 @@ small {
 
 @media (max-width: 34rem) {
   .ob-nav {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(min(8.75rem, 55%), 1fr);
     grid-template-rows: auto minmax(48px, auto);
     gap: 0.25rem 0.5rem;
   }
@@ -538,7 +538,6 @@ small {
     width: min(3rem, 25%);
     height: 2.25rem;
   }
-
 }
 
 /* ---------- Layout & Containers ---------- */
