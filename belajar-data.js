@@ -48,11 +48,9 @@
   ];
 
   const kategoriBaru = [
-    { id: "alatmakan", nama: "Alat Makan", ikon: "🍽️", warna: "#2b8a3e" },
     { id: "mandi",     nama: "Mandi",      ikon: "🛁", warna: "#0b7285" },
     { id: "tidur",     nama: "Tidur",      ikon: "🛏️", warna: "#3b5bdb" },
-    { id: "hewan",     nama: "Hewan",      ikon: "🐱", warna: "#e8590c" },
-    { id: "sifat",     nama: "Kata Sifat", ikon: "✨", warna: "#7048e8" }
+    { id: "hewan",     nama: "Hewan",      ikon: "🐱", warna: "#e8590c" }
   ];
 
   const R = [
@@ -126,12 +124,12 @@
     ["makanan", "mangga", "🥭", "berwarna kuning dan punya biji besar", "buah", 2, 1],
     ["makanan", "anggur", "🍇", "kecil-kecil dan bergerombol", "buah", 2, 1],
     // ---- Level 3: kata sifat
-    ["sifat", "besar", "🐘", "ukurannya sangat besar", "sifat", 3, 1],
-    ["sifat", "kecil", "🐜", "ukurannya sangat kecil", "sifat", 3, 1],
-    ["sifat", "panas", "🔥", "terasa hangat atau panas", "sifat", 3, 1],
-    ["sifat", "dingin", "🧊", "terasa sejuk atau dingin seperti es", "sifat", 3, 1],
-    ["sifat", "bersih", "✨", "rapi dan tidak kotor", "sifat", 3, 1],
-    ["sifat", "kotor", "🫧", "kena noda dan perlu dicuci", "sifat", 3, 1],
+    ["sifat", "besar", "🐘", "ukurannya sangat besar", "sifat", 3, 0],
+    ["sifat", "kecil", "🐜", "ukurannya sangat kecil", "sifat", 3, 0],
+    ["sifat", "panas", "🔥", "terasa hangat atau panas", "sifat", 3, 0],
+    ["sifat", "dingin", "🧊", "terasa sejuk atau dingin seperti es", "sifat", 3, 0],
+    ["sifat", "bersih", "✨", "rapi dan tidak kotor", "sifat", 3, 0],
+    ["sifat", "kotor", "🫧", "kena noda dan perlu dicuci", "sifat", 3, 0],
     // ---- Level 2: tempat spesifik (bukan simbol abstrak)
     ["tempat", "masjid", "🕌", "bangunan tempat beribadah umat Islam", "tempat", 2, 1],
     ["tempat", "gereja", "⛪", "bangunan tempat beribadah umat Kristen", "tempat", 2, 1],
