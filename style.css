@@ -2593,6 +2593,13 @@ html::before {
 }
 
 /* ---- Splash background ---- */
+.splash-landscape {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
 .splash-hill {
   position: absolute;
   left: -15%;
