@@ -12,6 +12,7 @@ window.PICTA = {
     "alatmakan-botol-minum": "assets/Foto/alatmakan-botol-minum.jpg",
     "alatmakan-garpu": "assets/Foto/alatmakan-garpu.jpg",
     "alatmakan-gelas": "assets/Foto/alatmakan-gelas.jpg",
+    "alatmakan-kotak-makan": "assets/Foto/sekolah-kotak-makan.jpg",
     "alatmakan-mangkuk": "assets/Foto/alatmakan-mangkuk.jpg",
     "alatmakan-piring": "assets/Foto/alatmakan-piring.jpg",
     "alatmakan-sendok": "assets/Foto/alatmakan-sendok.jpg",
@@ -55,6 +56,7 @@ window.PICTA = {
     "kendaraan-mobil": "assets/Foto/tempat-mobil.jpg",
     "kendaraan-motor": "assets/Foto/tempat-motor.jpg",
     "pakaian-baju": "assets/Foto/mandi-baju.jpg",
+    "pakaian-kaos-kaki": "assets/Foto/sekolah-kaos-kaki.jpg",
     "pakaian-piyama": "assets/Foto/tidur-piyama.jpg",
     "pakaian-sepatu": "assets/Foto/sekolah-sepatu.jpg",
     "pakaian-seragam": "assets/Foto/sekolah-seragam.jpg",
@@ -173,6 +175,11 @@ window.PICTA = {
     "tidur-piyama": "assets/Foto/tidur-piyama.jpg",
     "tidur-selimut": "assets/Foto/tidur-selimut.jpg"
   },
+
+  // Foto bawaan ini memerlukan pengganti sebelum kartu muncul di papan Anak.
+  fotoPerluGanti: [
+    "inti-sakit", "inti-suka", "orang-adik", "orang-bapak", "orang-ibu", "orang-papa"
+  ],
 
   kategori: [
     { id: "inti",      nama: "Kata Inti",     ikon: "⭐", warna: "#5f3dc4" },

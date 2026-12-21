@@ -176,6 +176,8 @@
     return l.some((a) => a.id === id) ? id : (l[0] ? l[0].id : "");
   };
   const anakAktif = () => daftarAnak().find((a) => a.id === aktifId()) || null;
+  const kunciSifat = (id) => "papanAnak:tampilSifat:" + id;
+  const tampilSifat = (id = aktifId()) => !!id && LS.get(kunciSifat(id), false) === true;
   const kosong = () => ({ target: [], obs: [], observasiHarian: [], latihanRumah: {}, game: [], konflikResolusi: [], catatan: {}, bukaLevel: 1, dikuasai: [], favorit: [], stats: {}, rekaman: [], ucapDurasi: 5, updatedAt: 0 });
   const getA = (id = aktifId()) => Object.assign(kosong(), id ? LS.get("a:" + id, {}) : {});
 
@@ -213,6 +215,7 @@
   }
 
   P.setChildHooks({
+    showSifat: tampilSifat,
     getStats: () => (aktifId() ? (getA().stats || {}) : LS.get("stats", {})),
     saveStats: (st) => {
       if (aktifId()) { const a = getA(); a.stats = st; saveA(a); }
@@ -708,7 +711,7 @@
     const box = $("#katShortcuts");
     if (box) {
       box.innerHTML = "";
-      P.urutKat(P.D.kategori).forEach((k) => {
+      P.childBoardKats().forEach((k) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "pintas";
@@ -1942,7 +1945,17 @@
 
   function tabKartu(body) {
     const jmlRekam = Object.keys(P.media.audio || {}).length;
+    const id = aktifId();
     body.innerHTML = `
+      ${role === "wali" ? `
+        <div class="card-box">
+          <h3>Tampilan Papan Anak</h3>
+          <label class="row">
+            <input id="pTampilSifat" type="checkbox" aria-describedby="pSifatBantuan" ${tampilSifat(id) ? "checked" : ""}>
+            Tampilkan kategori Kata Sifat
+          </label>
+          <p id="pSifatBantuan" class="muted">Berlaku untuk profil aktif di perangkat ini. Gunakan Atur Kartu &amp; Foto untuk melengkapi foto kata sifat sesuai kebutuhan anak.</p>
+        </div>` : ""}
       <div class="menu small">
         <button class="menu-btn" id="pVoices"><span class="mt">Tambah / Ubah Suara</span><span class="ms">Default TTS aktif · ${jmlRekam} kartu pakai rekaman</span></button>
         <button class="menu-btn" id="pEdit"><span class="mt">Atur Kartu &amp; Foto</span><span class="ms">Ubah kata, tambah foto nyata / foto anak</span></button>
@@ -1951,6 +1964,8 @@
         <button class="menu-btn" id="pStat"><span class="mt">Statistik Papan</span><span class="ms">Kartu yang sering ditekan anak</span></button>
         <button class="menu-btn" id="pSet"><span class="mt">Pengaturan TTS</span><span class="ms">Suara Bahasa Indonesia, kecepatan, ukuran</span></button>
       </div>`;
+    const pilihanSifat = $("#pTampilSifat", body);
+    if (pilihanSifat) pilihanSifat.onchange = () => LS.set(kunciSifat(id), pilihanSifat.checked);
     $("#pVoices").onclick = P.openVoiceManager;
     $("#pEdit").onclick = () => { role = "pend"; show("papan"); P.setEdit(true); };
     $("#pFav").onclick = P.openFavDialog;

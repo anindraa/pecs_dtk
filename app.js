@@ -71,7 +71,8 @@
     getStats: () => state.stats,
     saveStats: (st) => { state.stats = st; LS.set("stats", st); },
     getFavs: () => LS.get("favs", []),
-    saveFavs: (fv) => { LS.set("favs", fv); }
+    saveFavs: (fv) => { LS.set("favs", fv); },
+    showSifat: () => false
   };
 
   // Warna desain Figma per kategori: tab (pastel), tepi kartu (sedang), urutan tab.
@@ -266,10 +267,14 @@
     "3": ["perasaan", "sifat"]
   };
 
+  const isChildBoard = () => document.body.classList.contains("role-anak");
+  const childBoardKats = () => urutKat(D.kategori.filter((k) => k.id !== "sifat" || childHooks.showSifat()));
+
   function visibleKats() {
-    if (state.levelFilter === "semua") return urutKat(D.kategori);
+    const kats = isChildBoard() ? childBoardKats() : urutKat(D.kategori);
+    if (state.levelFilter === "semua") return kats;
     const allow = LEVEL_KATS[state.levelFilter] || [];
-    return urutKat(D.kategori.filter((k) => allow.includes(k.id)));
+    return kats.filter((k) => allow.includes(k.id));
   }
 
   function renderTabs() {
@@ -319,7 +324,11 @@
     if (c.builtin && window.BELAJAR && window.BELAJAR.meta[c.id]) return `foto/${c.id}.jpg`;
     return "";
   }
-  const hasPhoto = (c) => !!(media.foto[c.id] || cardPhotoSrc(c));
+  function hasBoardPhoto(c) {
+    if (media.foto[c.id]) return true;
+    if (isChildBoard() && D.fotoPerluGanti?.includes(c.id)) return false;
+    return !!cardPhotoSrc(c);
+  }
   function picHTML(c) {
     if (media.foto[c.id]) return `<img src="${media.foto[c.id]}" alt="${esc(c.teks)}">`;
     const src = cardPhotoSrc(c);
@@ -332,6 +341,8 @@
   document.addEventListener("error", (e) => {
     const t = e.target;
     if (t && t.tagName === "IMG" && t.classList.contains("berkas")) {
+      const tile = isChildBoard() && !state.edit && t.closest("#grid .card, #grid .contoh, #coreRow .core");
+      if (tile) { tile.remove(); return; }
       const sp = document.createElement("span");
       sp.className = "no-foto";
       sp.setAttribute("aria-hidden", "true");
@@ -356,7 +367,7 @@
     const g = $("#grid");
     g.innerHTML = "";
     $("#editBanner").hidden = !state.edit;
-    const list = allCards().filter((c) => c.kat === state.kat && (state.edit || (!c.hidden && hasPhoto(c))));
+    const list = allCards().filter((c) => c.kat === state.kat && (state.edit || (!c.hidden && hasBoardPhoto(c))));
     list.forEach((c) => g.appendChild(cardEl(c)));
     renderCore();
     if (!state.edit) addContoh(g);
@@ -385,7 +396,7 @@
     row.hidden = state.edit;
     if (state.edit) return;
     ["saya", "kamu", "mau", "tidak", "ya", "tolong", "ke", "sudah", "lagi", "sakit"].forEach((t) => {
-      const c = allCards().find((x) => x.kat === "inti" && x.teks === t && !x.hidden && hasPhoto(x));
+      const c = allCards().find((x) => x.kat === "inti" && x.teks === t && !x.hidden && hasBoardPhoto(x));
       if (!c) return;
       const b = document.createElement("button");
       b.type = "button";
@@ -401,7 +412,7 @@
   function addContoh(g) {
     const kata = CONTOH[state.kat];
     if (!kata) return;
-    const all = allCards().filter((c) => !c.hidden && hasPhoto(c));
+    const all = allCards().filter((c) => !c.hidden && hasBoardPhoto(c));
     const cards = kata.map((t) => all.find((c) => c.kat === state.kat && c.teks === t) || all.find((c) => c.kat === "inti" && c.teks === t)).filter(Boolean);
     if (cards.length < 2) return;
     const b = document.createElement("button");
@@ -1956,7 +1967,7 @@
 
   window.PAPAN = {
     LS, DB, esc, slug, state, media, bundled, D,
-    allCards, katOf, figOf, urutKat, cardPhotoSrc, picHTML, playCards, playBlob, playUrl, speakText, stopSpeech,
+    allCards, katOf, figOf, urutKat, childBoardKats, cardPhotoSrc, picHTML, playCards, playBlob, playUrl, speakText, stopSpeech,
     renderTabs, renderGrid, renderStrip, renderStats, openPrintDialog, openVoiceManager, openFavDialog,
     populateVoices, applySettings, infoSuara,
     setChildHooks(h) { childHooks = Object.assign(childHooks, h); },
