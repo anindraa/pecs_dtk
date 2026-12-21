@@ -2662,10 +2662,10 @@
     $("#splashHero").hidden = false;
     $("#splashIntro").hidden = true;
     if (!LS.get("sudahMulai", false)) {
-      // Pertama kali: sapaan Tutur dengan tombol, lalu panduan.
+      // Pertama kali: sapaan Kiki dengan tombol, lalu panduan.
       dots.hidden = true;
       start.hidden = false;
-      start.onclick = () => { bukaOnboarding(false); bicara("Halo! Selamat datang di Tutur. Yuk, ngobrol pakai gambar dan suara."); };
+      start.onclick = () => { bukaOnboarding(false); bicara("Halo! Aku Kiki. Yuk ngobrol pakai gambar."); };
     } else {
       // Pengguna lama: sapaan singkat, ketuk di mana saja untuk lanjut.
       start.hidden = true;
