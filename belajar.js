@@ -2615,7 +2615,12 @@
     const dots = document.querySelectorAll("#obDots .ob-dot");
     const last = slides.length - 1;
     slides.forEach((s, i) => { s.hidden = i !== obIdx; });
-    dots.forEach((d, i) => d.classList.toggle("on", i === obIdx));
+    dots.forEach((d, i) => {
+      const active = i === obIdx;
+      d.classList.toggle("on", active);
+      if (active) d.setAttribute("aria-current", "step");
+      else d.removeAttribute("aria-current");
+    });
     $("#obPrev").hidden = obIdx === 0;
     $("#obNext").hidden = obIdx === last;
     $("#splashGo").hidden = obIdx !== last;

@@ -341,7 +341,7 @@
   document.addEventListener("error", (e) => {
     const t = e.target;
     if (t && t.tagName === "IMG" && t.classList.contains("berkas")) {
-      const tile = isChildBoard() && !state.edit && t.closest("#grid .card, #grid .contoh, #coreRow .core");
+      const tile = isChildBoard() && !state.edit && t.closest("#grid .card, #grid .contoh");
       if (tile) { tile.remove(); return; }
       const sp = document.createElement("span");
       sp.className = "no-foto";
@@ -369,7 +369,6 @@
     $("#editBanner").hidden = !state.edit;
     const list = allCards().filter((c) => c.kat === state.kat && (state.edit || (!c.hidden && hasBoardPhoto(c))));
     list.forEach((c) => g.appendChild(cardEl(c)));
-    renderCore();
     if (!state.edit) addContoh(g);
     if (state.edit) {
       const add = document.createElement("button");
@@ -379,34 +378,6 @@
       add.onclick = () => openCardDialog(null);
       g.appendChild(add);
     }
-  }
-
-  // Baris kata inti yang selalu tampak di atas kartu.
-  const FK_CORE = {
-    saya: "#eab308", kamu: "#eab308",
-    mau: "#16a34a", suka: "#16a34a", bantu: "#16a34a", buka: "#16a34a", ambil: "#16a34a",
-    tidak: "#e05a3a", ya: "#e05a3a", tolong: "#e05a3a", sudah: "#e05a3a", selesai: "#e05a3a", lagi: "#e05a3a", sakit: "#e05a3a",
-    ke: "#0284c7", di: "#0284c7", ini: "#0284c7", itu: "#0284c7"
-  };
-
-  function renderCore() {
-    const row = $("#coreRow");
-    if (!row) return;
-    row.innerHTML = "";
-    row.hidden = state.edit;
-    if (state.edit) return;
-    ["saya", "kamu", "mau", "tidak", "ya", "tolong", "ke", "sudah", "lagi", "sakit"].forEach((t) => {
-      const c = allCards().find((x) => x.kat === "inti" && x.teks === t && !x.hidden && hasBoardPhoto(x));
-      if (!c) return;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "core";
-      if (FK_CORE[c.teks]) b.style.borderColor = FK_CORE[c.teks];
-      b.setAttribute("aria-label", c.teks);
-      b.innerHTML = `<span class="pic">${picHTML(c)}</span><span class="label">${esc(c.teks)}</span>`;
-      b.onclick = () => tapCard(c);
-      row.appendChild(b);
-    });
   }
 
   function addContoh(g) {
