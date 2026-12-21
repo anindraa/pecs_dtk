@@ -1,10 +1,11 @@
 /* Service worker: membuat web bisa dibuka offline setelah dimuat sekali.
    Strategi: tampilkan dari cache dulu, perbarui di latar belakang (versi baru muncul pada pemuatan berikutnya). */
-const CACHE = "papan-komunikasi-v11";
+const CACHE = "papan-komunikasi-v12";
 const ASSETS = [
   "./",
   "index.html",
   "style.css",
+  "assets/fonts/fraunces-latin-700-normal.woff2",
   "sync.js",
   "app.js",
   "data.js",

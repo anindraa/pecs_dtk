@@ -50,91 +50,87 @@
   </defs>
 </svg>
 
-<!-- Splash: sapaan Kiki, lalu panduan awal (panduan hanya muncul saat pertama kali buka) -->
-<div id="splash" class="splash" role="dialog" aria-label="Selamat datang di Papan Komunikasi">
+<!-- Splash dan panduan awal Tutur -->
+<div id="splash" class="splash" role="dialog" aria-modal="true" aria-label="Selamat datang di Tutur">
   <span class="cloud c1" aria-hidden="true"></span>
   <span class="cloud c2" aria-hidden="true"></span>
   <div class="splash-hill" aria-hidden="true"></div>
+
   <div class="splash-inner">
     <div id="splashHero" class="splash-hero">
-      <svg class="kiki kiki-xl" aria-hidden="true"><use href="#kiki"/></svg>
-      <h1>Papan Komunikasi</h1>
-      <p class="splash-sub">Halo! Aku Kiki. Yuk ngobrol pakai gambar.</p>
-      <button id="splashStart" type="button" class="btn btn-primary big" hidden>Ayo mulai</button>
+      <h1 class="tutur-wordmark">Tutur</h1>
+      <p class="splash-descriptor">Papan Komunikasi AAC Indonesia</p>
+      <p class="splash-sub">Yuk, ngobrol pakai gambar dan suara.</p>
+      <button id="splashStart" type="button" class="btn btn-primary big tutur-action" hidden>Ayo mulai</button>
       <span id="splashDots" class="load-dots" aria-hidden="true"><i></i><i></i><i></i></span>
     </div>
 
-    <!-- Panduan interaktif 4 slide untuk pengguna pertama kali -->
-    <div id="splashIntro" class="ob-wrap splash-card" hidden>
-      <div class="row between splash-top">
-        <div class="splash-brand">
-          <svg class="kiki splash-logo" aria-hidden="true"><use href="#kiki"/></svg>
-          <span class="brand-tag">Kenalan dulu yuk</span>
-        </div>
-        <button id="obSkip" type="button" class="btn btn-soft ob-skip" hidden>Lewati</button>
-      </div>
+    <div id="splashIntro" class="ob-wrap" hidden>
+      <header class="ob-header">
+        <span class="tutur-wordmark">Tutur</span>
+        <button id="obSkip" type="button" class="btn ob-skip" hidden>Lewati</button>
+      </header>
+
       <div id="obSlides" class="ob-slides">
         <article class="ob-slide" data-slide="0">
-          <div class="kraft-mat" aria-hidden="true">
-            <div class="tile-row">
-              <span class="word-tile wt-pear">saya</span>
-              <span class="word-tile wt-coral">mau</span>
-            </div>
-            <div class="tile-row">
-              <span class="word-tile wt-blue">makan</span>
-              <span class="word-tile wt-mint">nasi</span>
-            </div>
+          <div class="ob-copy">
+            <h2>Ngobrol lewat gambar</h2>
+            <p>Ketuk kartu bergambar untuk mendengar kata, lalu susun kata menjadi kalimat dalam bahasa Indonesia.</p>
           </div>
-          <h2>Komunikasi visual dengan kartu kata bersuara</h2>
-          <p class="ob-text">Papan Komunikasi membantu anak dengan keterlambatan bicara atau kebutuhan khusus menyusun kalimat berbahasa Indonesia lewat <mark>gambar nyata dan suara langsung</mark> — bukan penerjemah suara otomatis.</p>
+          <div class="ob-words" role="group" aria-label="Contoh kalimat">
+            <span class="ob-card ob-yellow">Saya</span>
+            <span class="ob-card ob-red">mau</span>
+            <span class="ob-card ob-blue">makan</span>
+            <span class="ob-card ob-green">nasi</span>
+          </div>
         </article>
 
-        <article class="ob-slide" data-slide="1" hidden>
-          <div class="ob-visual ob-v-roles" aria-hidden="true">
-            <div class="ob-card-mini tone-pear"><strong>Mode Anak</strong><span>Ketuk gambar untuk bicara, simpan kalimat favorit, dan main belajar 3 tahap.</span></div>
-            <div class="ob-card-mini tone-blue"><strong>Mode Pendamping</strong><span>Dilindungi PIN 4 angka. Pilih target 5–10 kata, catat skor 2/1/0, dan pantau grafik.</span></div>
+        <article class="ob-slide ob-split" data-slide="1" hidden>
+          <div class="ob-copy">
+            <h2>Satu papan, tiga peran</h2>
+            <p>Pilih cara memakai Tutur sesuai kebutuhan anak, wali, atau terapis.</p>
           </div>
-          <h2>Terpisah rapi antara Anak dan Pendamping</h2>
-          <p class="ob-text"><strong>Anak</strong> langsung masuk tanpa login agar komunikasi tidak terhambat. <strong>Orang tua atau terapis</strong> masuk lewat PIN untuk memantau perkembangan anak.</p>
+          <div class="ob-roles">
+            <div class="ob-card ob-yellow"><h3>Mode Anak</h3><p>Langsung masuk tanpa PIN untuk bicara dan bermain sambil belajar.</p></div>
+            <div class="ob-card ob-blue"><h3>Mode Wali</h3><p>Masuk dengan PIN 4 angka untuk menyiapkan kartu dan mencatat perkembangan.</p></div>
+            <div class="ob-card ob-green"><h3>Mode Terapis</h3><p>Masuk dengan kode undangan dari wali untuk mengatur target dan melihat laporan.</p></div>
+          </div>
         </article>
 
         <article class="ob-slide" data-slide="2" hidden>
-          <div class="ob-visual" aria-hidden="true">
-            <div class="ob-pill-demo">Suara Bahasa Indonesia otomatis aktif — bisa diganti rekaman orang terdekat</div>
-            <div class="ob-pill-demo">Berjalan penuh saat offline, otomatis tersinkron saat terhubung internet</div>
-            <div class="ob-pill-demo">Template cetak papan A4 siap edit untuk anak di bawah 2 tahun</div>
+          <div class="ob-copy">
+            <h2>Siap dipakai sehari-hari</h2>
           </div>
-          <h2>Offline-first, bersuara, dan siap dicetak</h2>
-          <p class="ob-text">Data tersimpan aman di perangkat dan dapat dipantau dari HP pendamping melalui <strong>Kode Anak</strong>. Kartu fisik bisa langsung dicetak dalam format papan A4.</p>
+          <div class="ob-bento">
+            <div class="ob-card ob-blue"><h3>Tetap bisa dipakai offline</h3><p>Gunakan papan tanpa internet. Data yang terhubung akan disinkronkan saat online kembali.</p></div>
+            <div class="ob-card ob-green"><h3>Suara yang akrab</h3><p>Pakai suara bahasa Indonesia atau rekaman orang terdekat.</p></div>
+            <div class="ob-card ob-red"><h3>Kartu siap cetak</h3><p>Siapkan papan komunikasi fisik dalam format A4.</p></div>
+          </div>
         </article>
 
         <article class="ob-slide" data-slide="3" hidden>
-          <div class="ob-visual" aria-hidden="true">
-            <div class="ob-score-strip">
-              <div class="ob-score-cell"><b>2</b><span>Benar sempurna</span></div>
-              <div class="ob-score-cell"><b>1</b><span>Belum sempurna</span></div>
-              <div class="ob-score-cell"><b>0</b><span>Belum mampu</span></div>
-            </div>
+          <div class="ob-copy">
+            <h2>Mulai sesi pertama</h2>
           </div>
-          <h2>Siap memulai sesi pertama</h2>
-          <p class="ob-text">Tambahkan identitas anak di Beranda (atau masukkan Kode Anak jika perangkat ini khusus untuk pendamping). Panduan ini hanya tampil sekali dan dapat dibuka ulang kapan saja di menu <strong>Panduan</strong>.</p>
+          <div class="ob-stack">
+            <div class="ob-card ob-yellow"><h3>Tambah anak</h3><p>Buat profil anak dari Beranda sebelum memulai sesi.</p></div>
+            <div class="ob-card ob-green"><h3>Pantau via Kode</h3><p>Sudah punya Kode Anak? Masukkan kodenya dari Beranda untuk memantau profil yang ada.</p></div>
+            <div class="ob-card ob-cream"><h3>Buka kembali panduan</h3><p>Temukan pengantar ini kapan saja di menu Panduan.</p></div>
+          </div>
         </article>
       </div>
 
-      <div class="ob-dots" id="obDots" role="tablist" aria-label="Halaman panduan">
-        <button type="button" class="ob-dot on" data-go="0" aria-label="Slide 1"></button>
-        <button type="button" class="ob-dot" data-go="1" aria-label="Slide 2"></button>
-        <button type="button" class="ob-dot" data-go="2" aria-label="Slide 3"></button>
-        <button type="button" class="ob-dot" data-go="3" aria-label="Slide 4"></button>
-      </div>
-
-      <div class="row between ob-nav">
+      <nav class="ob-nav" aria-label="Navigasi panduan">
         <button id="obPrev" type="button" class="btn" hidden>Kembali</button>
-        <span class="spacer"></span>
-        <button id="obNext" type="button" class="btn btn-primary big">Lanjut</button>
-        <button id="splashGo" type="button" class="btn btn-primary big" hidden>Mulai Sekarang</button>
-      </div>
-    
+        <div class="ob-dots" id="obDots" role="group" aria-label="Halaman panduan">
+          <button type="button" class="ob-dot on" data-go="0" aria-label="Halaman 1: Ngobrol lewat gambar" aria-current="step"></button>
+          <button type="button" class="ob-dot" data-go="1" aria-label="Halaman 2: Satu papan, tiga peran"></button>
+          <button type="button" class="ob-dot" data-go="2" aria-label="Halaman 3: Siap dipakai sehari-hari"></button>
+          <button type="button" class="ob-dot" data-go="3" aria-label="Halaman 4: Mulai sesi pertama"></button>
+        </div>
+        <button id="obNext" type="button" class="btn btn-primary tutur-action">Lanjut</button>
+        <button id="splashGo" type="button" class="btn btn-primary tutur-action" hidden>Mulai sekarang</button>
+      </nav>
     </div>
   </div>
 </div>

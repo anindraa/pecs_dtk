@@ -2600,7 +2600,12 @@
     const dots = document.querySelectorAll("#obDots .ob-dot");
     const last = slides.length - 1;
     slides.forEach((s, i) => { s.hidden = i !== obIdx; });
-    dots.forEach((d, i) => d.classList.toggle("on", i === obIdx));
+    dots.forEach((d, i) => {
+      const active = i === obIdx;
+      d.classList.toggle("on", active);
+      if (active) d.setAttribute("aria-current", "step");
+      else d.removeAttribute("aria-current");
+    });
     $("#obPrev").hidden = obIdx === 0;
     $("#obNext").hidden = obIdx === last;
     $("#splashGo").hidden = obIdx !== last;
@@ -2657,10 +2662,10 @@
     $("#splashHero").hidden = false;
     $("#splashIntro").hidden = true;
     if (!LS.get("sudahMulai", false)) {
-      // Pertama kali: sapaan Kiki dengan tombol, lalu panduan.
+      // Pertama kali: sapaan Tutur dengan tombol, lalu panduan.
       dots.hidden = true;
       start.hidden = false;
-      start.onclick = () => { bukaOnboarding(false); bicara("Halo! Aku Kiki. Yuk ngobrol pakai gambar."); };
+      start.onclick = () => { bukaOnboarding(false); bicara("Halo! Selamat datang di Tutur. Yuk, ngobrol pakai gambar dan suara."); };
     } else {
       // Pengguna lama: sapaan singkat, ketuk di mana saja untuk lanjut.
       start.hidden = true;
